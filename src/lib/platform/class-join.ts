@@ -28,6 +28,7 @@ import { assertEnrollmentSlot } from "@/lib/platform/enrollment-limit";
 import { prisma } from "@/lib/prisma";
 import { openAnswers, sealAnswers } from "@/lib/platform/join-answers";
 import { checkAnswers, readJoinQuestions, type JoinAnswers, type JoinQuestion } from "@/lib/platform/join-questions";
+import { toClassDateString } from "@/lib/platform/class-period";
 import { isRegistrationClosed } from "@/lib/platform/registration-deadline";
 import { hashPassword, verifyPassword } from "@/lib/security/passwords";
 import { encryptPhone } from "@/lib/security/phone-crypto";
@@ -247,6 +248,8 @@ export type PublicClassSummary = {
   teacherName: string | null;
   seatsLeft: number;
   isFull: boolean;
+  startDate: string | null;
+  endDate: string | null;
   /**
    * ISO cutoff, or null when open indefinitely. Carried (not a "closed" flag)
    * because this summary is cached for hours: the page compares it to the
@@ -274,6 +277,8 @@ export async function getPublicClassForJoin(classId: string): Promise<PublicClas
       schedulePreference: true,
       durationMinutes: true,
       maxStudents: true,
+      startDate: true,
+      endDate: true,
       registrationDeadline: true,
       joinQuestions: true,
       teacher: { select: { name: true } },
@@ -296,6 +301,8 @@ export async function getPublicClassForJoin(classId: string): Promise<PublicClas
     teacherName: klass.teacher?.name ?? null,
     seatsLeft,
     isFull: seatsLeft === 0,
+    startDate: toClassDateString(klass.startDate),
+    endDate: toClassDateString(klass.endDate),
     registrationDeadline: klass.registrationDeadline?.toISOString() ?? null,
     questions: readJoinQuestions(klass.joinQuestions),
   };

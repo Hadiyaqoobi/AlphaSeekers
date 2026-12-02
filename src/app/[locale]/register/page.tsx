@@ -261,7 +261,7 @@ export default function RegisterPage() {
             {t("subtitle")}
           </p>
 
-          <form className="mt-6 flex flex-col gap-[15px]" onSubmit={submit}>
+          <form className="mt-6 flex flex-col gap-[15px] text-start" onSubmit={submit}>
             {/* Name */}
             <div>
               <label className="mb-2 block text-[11px] font-bold uppercase tracking-[0.11em]" htmlFor="register-name" style={{ color: SOFT }}>

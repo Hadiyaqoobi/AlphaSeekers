@@ -103,6 +103,8 @@ export async function createClass(input: {
   whatsappGroupUrl?: string;
   /** Last moment a student may request to join. null/undefined = open indefinitely. */
   registrationDeadline?: Date | null;
+  startDate?: Date | null;
+  endDate?: Date | null;
   schedulingMode?: "AUTO" | "MANUAL";
 }) {
   return viaDatabase(() => dbStore.createClass(input));
@@ -122,6 +124,8 @@ export async function createClassWithSession(input: {
   whatsappGroupUrl?: string;
   /** Last moment a student may request to join. null/undefined = open indefinitely. */
   registrationDeadline?: Date | null;
+  startDate?: Date | null;
+  endDate?: Date | null;
   schedulingMode?: "AUTO" | "MANUAL";
 }) {
   return viaDatabase(() => dbStore.createClassWithSession(input));
@@ -141,6 +145,8 @@ export async function updateClass(
     language: string;
     /** Pass null to clear an existing deadline (reopen registration). */
     registrationDeadline: Date | null;
+    startDate: Date | null;
+    endDate: Date | null;
   }>,
 ) {
   return viaDatabase(() => dbStore.updateClass(classId, input));

@@ -3,6 +3,7 @@ import { notFound, redirect } from "next/navigation";
 
 import { getTranslations } from "next-intl/server";
 
+import { ClassPeriodDates } from "@/components/classes/class-period-dates";
 import { AdminClassActions } from "@/components/admin/admin-class-actions";
 import { ClassCertificates } from "@/components/admin/class-certificates";
 import { ClassDangerZone } from "@/components/admin/class-danger-zone";
@@ -116,6 +117,7 @@ export default async function AdminClassDetailPage({ params }: AdminClassDetailP
           <p>
             <span className="font-semibold text-ink-soft">{t("duration")}:</span> {record.durationMinutes} {t("minutes")}
           </p>
+          <ClassPeriodDates startDate={record.startDate} endDate={record.endDate} locale={locale} />
         </div>
         {archived ? (
           <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3">
@@ -143,6 +145,8 @@ export default async function AdminClassDetailPage({ params }: AdminClassDetailP
           maxStudents: record.maxStudents,
           durationMinutes: record.durationMinutes,
           schedulePreference: record.schedulePreference,
+          startDate: record.startDate,
+          endDate: record.endDate,
           registrationDeadline: extras?.registrationDeadline?.toISOString() ?? null,
           whatsappGroupUrl: (record as { whatsappGroupUrl?: string | null }).whatsappGroupUrl ?? null,
           registrationFormUrl: extras?.registrationFormUrl ?? null,

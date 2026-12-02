@@ -21,6 +21,7 @@
 import { notFound, redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 
+import { ClassPeriodDates } from "@/components/classes/class-period-dates";
 import { ClassJoinForm } from "@/components/classes/class-join-form";
 import { getPreviousAnswers } from "@/lib/platform/class-join";
 import { getPublicJoinClass } from "@/lib/platform/public-data";
@@ -83,6 +84,7 @@ export default async function JoinClassPage({ params, searchParams }: JoinPagePr
             <dt className="text-ink-faint">{t("seatsLeft")}</dt>
             <dd className="font-semibold text-ink-soft">{klass.seatsLeft}</dd>
           </div>
+          <ClassPeriodDates startDate={klass.startDate} endDate={klass.endDate} locale={locale} asDefinitionList />
         </dl>
 
         {klass.description ? (

@@ -6,6 +6,7 @@ import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 
 import { COURSE_CATEGORIES, parseCourseCategory, type CourseCategory } from "@/lib/platform/course-categories";
+import { ClassPeriodFields } from "@/components/classes/class-period-fields";
 import { DayPicker } from "@/components/classes/day-picker";
 import { JoinQuestionsEditor, toDraft, toPayload, type DraftQuestion } from "@/components/classes/join-questions-editor";
 import type { JoinQuestion } from "@/lib/platform/join-questions";
@@ -23,6 +24,8 @@ export type EditableClass = {
   maxStudents: number;
   durationMinutes: number;
   schedulePreference: string | null;
+  startDate: string | null;
+  endDate: string | null;
   registrationDeadline: string | null;
   whatsappGroupUrl: string | null;
   registrationFormUrl: string | null;
@@ -48,6 +51,8 @@ type EditState = {
   /** Ticked days, "Sun" … "Sat". */
   days: string[];
   time: string;
+  startDate: string;
+  endDate: string;
   registrationDeadline: string;
   whatsappGroupUrl: string;
   registrationFormUrl: string;
@@ -73,6 +78,8 @@ function toEditState(initial: EditableClass): EditState {
     durationMinutes: String(initial.durationMinutes),
     days: slots ? slots.map((s) => DAY_ABBREVIATIONS[s.dayOfWeek]) : [],
     time: slot ? `${pad(slot.hour)}:${pad(slot.minute)}` : "",
+    startDate: initial.startDate ?? "",
+    endDate: initial.endDate ?? "",
     // The same conversion the server uses for a date-only deadline (end of that
     // day, UTC), so the form shows the date that was saved. Converting to Kabul
     // time here showed the NEXT day, and saving the form moved the deadline.
@@ -131,6 +138,8 @@ export function AdminClassActions({ classId, initial, teachers, canEdit = true, 
       }
       body.schedulePreference = `${form.days.join(", ")} ${form.time}`;
     }
+    if (form.startDate !== original.startDate) body.startDate = form.startDate || null;
+    if (form.endDate !== original.endDate) body.endDate = form.endDate || null;
     if (form.registrationDeadline !== original.registrationDeadline) {
       body.registrationDeadline = form.registrationDeadline || null;
     }
@@ -283,6 +292,14 @@ export function AdminClassActions({ classId, initial, teachers, canEdit = true, 
             </div>
           </div>
           <p className="text-xs text-ink-faint">{tl("scheduleChangeHint")}</p>
+
+          <ClassPeriodFields
+            idPrefix="edit-class"
+            startDate={form.startDate}
+            endDate={form.endDate}
+            onStartChange={(value) => update("startDate", value)}
+            onEndChange={(value) => update("endDate", value)}
+          />
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div className="space-y-1">

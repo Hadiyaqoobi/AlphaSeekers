@@ -4,6 +4,7 @@ import { getTranslations } from "next-intl/server";
 
 import { AnnouncementForm } from "@/components/classes/announcement-form";
 import { CancelSessionButton } from "@/components/classes/cancel-session-button";
+import { ClassPeriodDates } from "@/components/classes/class-period-dates";
 import { ClassDangerZone } from "@/components/admin/class-danger-zone";
 import { EnrollButton } from "@/components/classes/enroll-button";
 import { formatDateTime } from "@/lib/format-date";
@@ -130,6 +131,7 @@ export default async function ClassDetailPage({ params }: ClassDetailPageProps) 
           <p>
             <span className="font-semibold text-ink-soft">{t("duration")}:</span> {record.durationMinutes} {t("minutes")}
           </p>
+          <ClassPeriodDates startDate={record.startDate} endDate={record.endDate} locale={locale} />
         </div>
 
         {record.durationMinutes > 60 ? (

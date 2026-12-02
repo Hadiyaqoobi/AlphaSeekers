@@ -326,7 +326,7 @@ export function ClassJoinForm({
       <div className="flex flex-col gap-1.5" key={question.id}>
         {question.type === "choice" ? (
           <fieldset aria-describedby={problem ? `${id}-error` : undefined} className="flex flex-col gap-2" id={id} tabIndex={-1}>
-            <legend className="mb-1.5 text-sm font-semibold text-ink-main">
+            <legend className="mb-1.5 w-full text-start text-sm font-semibold text-ink-main">
               <bdi>{label}</bdi>
               {question.required ? null : <span className="font-normal text-ink-faint"> {tq("optional")}</span>}
             </legend>
@@ -401,7 +401,7 @@ export function ClassJoinForm({
   // the class's questions and one button.
   if (mode === "member") {
     return (
-      <form className="flex flex-col gap-5" onSubmit={handleSubmit}>
+      <form className="flex flex-col gap-5 text-start" onSubmit={handleSubmit}>
         {memberName ? (
           <p className="text-sm text-ink-soft" dir="auto">{t("signedInAs", { name: memberName })}</p>
         ) : null}
@@ -415,7 +415,7 @@ export function ClassJoinForm({
   }
 
   return (
-    <form className="flex flex-col gap-5" onSubmit={handleSubmit}>
+    <form className="flex flex-col gap-5 text-start" onSubmit={handleSubmit}>
       {googleEnabled ? (
         <>
           {/* One tap for anyone with Gmail: no password to invent now and none

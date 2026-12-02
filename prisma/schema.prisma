@@ -165,6 +165,9 @@ model Class {
   /// is how every class behaved before this field existed. Enforced server-side
   /// in enrollStudent(); already-enrolled students are never affected by it.
   registrationDeadline DateTime?
+  /// Optional calendar dates shown to students. Not used by scheduling or enrollment.
+  startDate            DateTime?      @db.Date
+  endDate              DateTime?      @db.Date
   /// The class's own sign-up questions (ADR-0009): a JSON list the join page
   /// shows under name and email. Null = no extra questions. Shape and rules in
   /// src/lib/platform/join-questions.ts.

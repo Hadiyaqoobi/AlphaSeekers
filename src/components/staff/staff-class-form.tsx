@@ -8,6 +8,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 
+import { ClassPeriodFields } from "@/components/classes/class-period-fields";
 import { DayPicker } from "@/components/classes/day-picker";
 import { JoinQuestionsEditor, toPayload, type DraftQuestion } from "@/components/classes/join-questions-editor";
 import { useAutosaveForm } from "@/components/forms/use-autosave-form";
@@ -72,6 +73,8 @@ type FormState = {
     time: string;
     durationMinutes: string;
     maxStudents: string;
+    startDate: string;
+    endDate: string;
     registrationDeadline: string;
     whatsappGroupUrl: string;
     registrationFormUrl: string;
@@ -130,6 +133,8 @@ const DEFAULT_FORM: FormState = {
     time: "18:00",
     durationMinutes: "60",
     maxStudents: "50",
+    startDate: "",
+    endDate: "",
     registrationDeadline: "",
     whatsappGroupUrl: "",
     registrationFormUrl: "",
@@ -218,6 +223,8 @@ export function ClassCreateForm({ teachers, autosaveKey = "class-create" }: Clas
             // Staff set every date; the teacher only receives the Meet link.
             schedulingMode: "AUTO",
             maxStudents: Number(form.maxStudents),
+            ...(form.startDate ? { startDate: form.startDate } : {}),
+            ...(form.endDate ? { endDate: form.endDate } : {}),
             ...(form.registrationDeadline ? { registrationDeadline: form.registrationDeadline } : {}),
             ...(form.whatsappGroupUrl.trim() ? { whatsappGroupUrl: form.whatsappGroupUrl.trim() } : {}),
             ...(form.registrationFormUrl.trim() ? { registrationFormUrl: form.registrationFormUrl.trim() } : {}),
@@ -556,6 +563,14 @@ export function ClassCreateForm({ teachers, autosaveKey = "class-create" }: Clas
                     </div>
                 ) : null}
             </fieldset>
+
+            <ClassPeriodFields
+                idPrefix="class-create"
+                startDate={form.startDate}
+                endDate={form.endDate}
+                onStartChange={(value) => update("startDate", value)}
+                onEndChange={(value) => update("endDate", value)}
+            />
 
             {/* ── Questions for students: what the team used a Google Form for.
                  Open by default once any are chosen, so they are not forgotten. ── */}

@@ -677,6 +677,12 @@
     "registrationCloses": "Registration closes {date}",
     "registrationClosed": "Registration closed"
   },
+  "classPeriod": {
+    "title": "Class dates",
+    "startDate": "Start Date",
+    "endDate": "End Date",
+    "hint": "Optional. These dates appear on the class page and do not change session scheduling or registration."
+  },
   "classDetail": {
     "backToClasses": "Back to classes",
     "teacher": "Teacher",

@@ -13,6 +13,7 @@ import {
   type NotificationTarget,
 } from "@/lib/integrations/notifications";
 import { classCatalog } from "@/lib/mock-data";
+import { toClassDateString } from "@/lib/platform/class-period";
 import { notifyTeacherOfNewClass } from "@/lib/platform/class-notify";
 import { openAnswers, sealAnswers } from "@/lib/platform/join-answers";
 import { checkAnswers, readJoinQuestions, type JoinQuestion } from "@/lib/platform/join-questions";
@@ -43,6 +44,8 @@ type CreateClassInput = {
   whatsappGroupUrl?: string;
   /** Last moment a student may request to join. null/undefined = open indefinitely. */
   registrationDeadline?: Date | null;
+  startDate?: Date | null;
+  endDate?: Date | null;
   // AUTO (default) = availability-driven auto-scheduler creates sessions.
   // MANUAL = the instructor sets/confirms exact session times; class creation
   // does NOT auto-create a session and the auto-scheduler skips this class.
@@ -972,6 +975,8 @@ export async function getClassById(
     durationMinutes: normalizeDurationMinutes(klass.durationMinutes),
     schedulePreference: klass.schedulePreference ?? "TBD",
     language: klass.language,
+    startDate: toClassDateString(klass.startDate),
+    endDate: toClassDateString(klass.endDate),
     whatsappGroupUrl: (klass as { whatsappGroupUrl?: string | null }).whatsappGroupUrl ?? null,
     registrationDeadline:
       (klass as { registrationDeadline?: Date | null }).registrationDeadline?.toISOString() ?? null,
@@ -1442,6 +1447,8 @@ export async function createClass(input: CreateClassInput) {
       durationMinutes: normalizeDurationMinutes(input.durationMinutes),
       schedulePreference: input.schedulePreference,
       language: input.language,
+      startDate: input.startDate,
+      endDate: input.endDate,
       status: ClassStatus.ACTIVE,
       schedulingMode: input.schedulingMode ?? "AUTO",
       // These columns require prisma db push; cast to bypass generated types
@@ -1493,6 +1500,8 @@ export async function createClassWithSession(input: CreateClassInput) {
       durationMinutes: normalizeDurationMinutes(input.durationMinutes),
       schedulePreference: input.schedulePreference,
       language: input.language,
+      startDate: input.startDate,
+      endDate: input.endDate,
       status: ClassStatus.ACTIVE,
       schedulingMode,
       // These columns require prisma db push; cast to bypass generated types
@@ -1545,6 +1554,8 @@ export async function createClassWithSession(input: CreateClassInput) {
     return {
       class: {
         ...klass,
+        startDate: toClassDateString(klass.startDate),
+        endDate: toClassDateString(klass.endDate),
         createdAt: klass.createdAt.toISOString(),
         updatedAt: klass.updatedAt.toISOString(),
       },
@@ -1613,6 +1624,8 @@ export async function createClassWithSession(input: CreateClassInput) {
   return {
     class: {
       ...klass,
+      startDate: toClassDateString(klass.startDate),
+      endDate: toClassDateString(klass.endDate),
       createdAt: klass.createdAt.toISOString(),
       updatedAt: klass.updatedAt.toISOString(),
     },
