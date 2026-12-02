@@ -1,8 +1,10 @@
+import { Prisma } from "@prisma/client";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { COURSE_CATEGORIES } from "@/lib/platform/course-categories";
 
 import { notifyTeacherOfNewClass } from "@/lib/platform/class-notify";
+import { classDateSchema, CLASS_DATE_ORDER_ERROR, classDatesInOrder, toClassDateString } from "@/lib/platform/class-period";
 import { joinQuestionsSchema } from "@/lib/platform/join-questions";
 import { parseRegistrationDeadline } from "@/lib/platform/registration-deadline";
 import { archiveClass, deleteClassPermanently, updateClass } from "@/lib/platform/store";
@@ -51,6 +53,8 @@ const updateClassSchema = z
         return formatWeeklySlots(slots);
       }),
     teacherId: z.string().trim().min(1).max(100).optional(),
+    startDate: classDateSchema,
+    endDate: classDateSchema,
     language: z.string().trim().min(1).max(50).optional(),
     registrationFormUrl: z.string().trim().max(300).regex(/^(https?:\/\/.+)?$/, "must be a URL or blank").optional(),
     whatsappGroupUrl: z.string().trim().max(300).regex(/^(https?:\/\/.+)?$/, "must be a URL or blank").optional(),
@@ -79,6 +83,13 @@ const updateClassSchema = z
   })
   .strict();
 
+function invalidClassPeriod() {
+  return NextResponse.json(
+    { message: "Invalid update", errors: [{ field: "endDate", message: CLASS_DATE_ORDER_ERROR }] },
+    { status: 400 },
+  );
+}
+
 export async function PATCH(request: NextRequest, { params }: Params) {
   try {
     await requirePermission("classes.edit");
@@ -106,10 +117,21 @@ export async function PATCH(request: NextRequest, { params }: Params) {
   }
   const before = await prisma.class.findUnique({
     where: { id: params.id },
-    select: { teacherId: true, name: true, schedulePreference: true, schedulingMode: true },
+    select: { teacherId: true, name: true, schedulePreference: true, schedulingMode: true, startDate: true, endDate: true },
   });
   if (!before) {
     return NextResponse.json({ message: "Class not found" }, { status: 404 });
+  }
+
+  const { startDate, endDate } = parsed.data;
+  if (
+    (startDate !== undefined || endDate !== undefined) &&
+    !classDatesInOrder(
+      startDate === undefined ? before.startDate : startDate,
+      endDate === undefined ? before.endDate : endDate,
+    )
+  ) {
+    return invalidClassPeriod();
   }
 
   const teacherChanged = parsed.data.teacherId !== undefined && parsed.data.teacherId !== before.teacherId;
@@ -120,7 +142,18 @@ export async function PATCH(request: NextRequest, { params }: Params) {
     }
   }
 
-  const updated = await updateClass(params.id, parsed.data);
+  const updated = await updateClass(params.id, parsed.data).catch((error: unknown) => {
+    // The database also guards against two overlapping edits to opposite dates.
+    const checkViolation =
+      (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2004" &&
+        `${error.message} ${String(error.meta?.database_error)}`.includes("Class_date_order_check")) ||
+      (error instanceof Prisma.PrismaClientUnknownRequestError &&
+        error.message.includes('code: "23514"') &&
+        error.message.includes("Class_date_order_check"));
+    if (checkViolation) return "invalid-period" as const;
+    throw error;
+  });
+  if (updated === "invalid-period") return invalidClassPeriod();
 
   if (!updated) {
     return NextResponse.json({ message: "Class not found" }, { status: 404 });
@@ -152,7 +185,11 @@ export async function PATCH(request: NextRequest, { params }: Params) {
     }
   }
 
-  return NextResponse.json(updated);
+  return NextResponse.json({
+    ...updated,
+    startDate: toClassDateString(updated.startDate),
+    endDate: toClassDateString(updated.endDate),
+  });
 }
 
 export async function DELETE(request: NextRequest, { params }: Params) {

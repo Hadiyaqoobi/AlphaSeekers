@@ -677,6 +677,12 @@
     "registrationCloses": "Registration closes {date}",
     "registrationClosed": "Registration closed"
   },
+  "classPeriod": {
+    "title": "تاریخ‌های صنف",
+    "startDate": "تاریخ آغاز",
+    "endDate": "تاریخ پایان",
+    "hint": "اختیاری. این تاریخ‌ها در صفحۀ صنف نمایش داده می‌شوند و بر زمان‌بندی جلسات یا ثبت‌نام تأثیری ندارند."
+  },
   "classDetail": {
     "backToClasses": "برگشت به صنف‌ها",
     "teacher": "استاد",

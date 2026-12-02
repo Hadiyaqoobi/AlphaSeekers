@@ -13,6 +13,7 @@ import { z } from "zod";
 import { COURSE_CATEGORIES } from "@/lib/platform/course-categories";
 
 import { createClassWithSession } from "@/lib/platform/db-store";
+import { classDateSchema, CLASS_DATE_ORDER_ERROR, classDatesInOrder } from "@/lib/platform/class-period";
 import { joinQuestionsSchema } from "@/lib/platform/join-questions";
 import { prisma } from "@/lib/prisma";
 import { parseRegistrationDeadline } from "@/lib/platform/registration-deadline";
@@ -59,6 +60,8 @@ export const createClassSchema = z
     day: z.string().trim().max(20).optional(),
     time: z.string().trim().max(10).optional(),
     schedulePreference: z.string().trim().max(200).optional(),
+    startDate: classDateSchema,
+    endDate: classDateSchema,
     language: z.string().trim().min(1).max(50).default("Dari"),
     whatsappGroupUrl: optionalLink,
     // The teacher's OWN optional Google Form; students see it after they join.
@@ -87,6 +90,10 @@ export const createClassSchema = z
   .refine((d) => Boolean(d.teacherId) || Boolean(d.newTeacherName && d.newTeacherEmail), {
     message: "Provide an existing teacher or a new teacher's name and email.",
     path: ["teacherId"],
+  })
+  .refine((d) => classDatesInOrder(d.startDate, d.endDate), {
+    message: CLASS_DATE_ORDER_ERROR,
+    path: ["endDate"],
   })
   .transform((d, ctx) => {
     const days = d.days ?? (d.day ? [d.day] : []);
@@ -151,6 +158,8 @@ export async function createClassFromBody(data: CreateClassBody) {
     durationMinutes: data.durationMinutes,
     schedulePreference: data.schedulePreference,
     language: data.language,
+    startDate: data.startDate,
+    endDate: data.endDate,
     registrationFormUrl: data.registrationFormUrl,
     whatsappGroupUrl: data.whatsappGroupUrl,
     registrationDeadline: data.registrationDeadline,

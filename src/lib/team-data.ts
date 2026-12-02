@@ -56,7 +56,7 @@ export const teamMembers: TeamMember[] = [
     nameDari: "نوید دولت",
     role: "Human Resources Manager",
     roleDari: "مدیر منابع بشری",
-    photo: "/team/Naweed.jpeg",
+    photo: null,
     bio: "Manages our growing team of volunteers, ensuring every teacher and team member has the support they need.",
     bioDari:
       "تیم در حال رشد داوطلبان ما را مدیریت می‌کند و اطمینان حاصل می‌کند که هر معلم و عضو تیم حمایت لازم را دارد.",
