@@ -1,5 +1,7 @@
 'use client';
 
+import type { ReactNode } from 'react';
+
 import { Navbar } from '@/components/landing/Navbar';
 import { Hero } from '@/components/landing/Hero';
 import { LogoTicker } from '@/components/landing/LogoTicker';
@@ -23,6 +25,7 @@ type Props = {
   socialLinks?: SocialLinks;
   contactEmail?: string | null;
   highlights: LandingHighlights;
+  achievements?: ReactNode;
 };
 
 /**
@@ -37,6 +40,7 @@ export function LandingShell(props: Props) {
       <Navbar locale={props.locale} signedIn={props.signedIn} loginLabel={props.loginLabel} registerLabel={props.registerLabel} />
       <Hero locale={props.locale} signedIn={props.signedIn} studentLabel={props.studentLabel} teacherLabel={props.teacherLabel} />
       <NowOpen locale={props.locale} signedIn={props.signedIn} highlights={props.highlights} />
+      {props.achievements}
       <LogoTicker />
       <WorkflowPipeline />
       <FeatureTabs />

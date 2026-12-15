@@ -196,3 +196,26 @@ export async function getPublicJoinClass(classId: string): Promise<PublicClassSu
   if (!CLASS_ID_PATTERN.test(classId)) return null;
   return readThroughPublicCache("landing", `join:${classId}`, () => getPublicClassForJoin(classId));
 }
+
+/** Public gallery only. Cap work and cache age; the indexed homepage is a
+ * static teaser so visits there do not query the achievements table. */
+export async function getPublicAchievements() {
+  try {
+    return await readThroughPublicCache("achievements", "published", () =>
+      prisma.achievement.findMany({
+        where: { publishedAt: { not: null }, consentConfirmedAt: { not: null } },
+        orderBy: [{ achievementDate: "desc" }, { publishedAt: "desc" }, { id: "desc" }],
+        take: 240,
+        select: {
+          id: true, title: true, className: true, teacherDisplayName: true,
+          studentDisplayName: true, achievementDate: true, driveUrl: true,
+        },
+      }),
+      { failClosed: true, maxTtlMs: 30_000 },
+    );
+  } catch {
+    // An unavailable database or a not-yet-applied migration must not take down
+    // the homepage/dashboard. Never show cached drafts as a fallback.
+    return [];
+  }
+}
