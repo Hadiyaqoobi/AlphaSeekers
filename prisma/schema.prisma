@@ -955,3 +955,58 @@ model PasswordReset {
   @@index([userId])
   @@index([expiresAt])
 }
+
+// Curated public labels, not links to student, teacher, or enrollment records.
+model Achievement {
+  id                 String    @id @default(cuid())
+  title              String
+  className          String
+  teacherDisplayName String
+  studentDisplayName String
+  achievementDate    DateTime  @db.Date
+  driveUrl           String
+  consentConfirmedAt DateTime?
+  publishedAt        DateTime?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  @@index([publishedAt, achievementDate])
+}
+
+// Staff-entered publication labels; independent of LibraryResource and users.
+model LibraryGuest {
+  id          String    @id @default(cuid())
+  firstName   String
+  lastName    String
+  bookTitle   String
+  publishedAt DateTime?
+  createdAt   DateTime  @default(now())
+
+  @@index([publishedAt(sort: Desc), id(sort: Desc)])
+}
+
+// Kept separate from public SiteSettings and Library resources.
+model LibraryPrivateInvite {
+  id        String   @id
+  url       String
+  updatedAt DateTime @updatedAt
+}
+
+// Standalone awards, deliberately not part of the class-based Certificate kind
+// enum or its legacy rendering, notifications and recipient deduplication.
+model AppreciationCertificate {
+  id                 String    @id @default(cuid())
+  // A separate AS-APP- namespace keeps these codes disjoint from class awards.
+  code               String    @unique @db.VarChar(26)
+  layoutVersion      Int
+  recipientFirstName String    @db.VarChar(80)
+  recipientLastName  String    @db.VarChar(80)
+  // Print fields only: never send them to an unauthenticated verification page.
+  reason             String    @db.VarChar(1000)
+  instructorName     String?   @db.VarChar(120)
+  awardDate          DateTime  @db.Date
+  issuedAt           DateTime  @default(now())
+  issuedById         String
+  revokedAt          DateTime?
+  revokedReason      String?   @db.VarChar(300)
+}

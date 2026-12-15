@@ -2,6 +2,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
+import { AppreciationStatus } from "@/components/certificates/appreciation-status";
+import { normalizeAppreciationCode } from "@/lib/certificates/appreciation-verification";
+import { findAppreciationForVerify } from "@/lib/platform/appreciation-certificates";
 import { CertificateActions } from "@/components/certificates/certificate-actions";
 import { CertificateSheet } from "@/components/certificates/certificate-sheet";
 import { certificateQrSvg } from "@/lib/certificates/qr";
@@ -27,6 +30,13 @@ export default async function VerifyCertificatePage({
 }: {
   params: { locale: string; id: string };
 }) {
+  // Keep the original verification, artwork and PDF flow unchanged for all old codes.
+  if (normalizeAppreciationCode(params.id)) {
+    const appreciation = await findAppreciationForVerify(params.id);
+    if (!appreciation) notFound();
+    return <AppreciationStatus model={appreciation} locale={params.locale} />;
+  }
+
   const certificate = await findCertificateForVerify(params.id);
   if (!certificate) notFound();
 

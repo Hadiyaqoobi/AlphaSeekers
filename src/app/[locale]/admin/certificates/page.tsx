@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 
 import { getTranslations } from "next-intl/server";
@@ -30,6 +31,7 @@ export default async function AdminCertificatesPage({ params }: AdminCertificate
 
   const t = await getTranslations({ locale: params.locale, namespace: "certificates" });
   const rows = await listAllCertificates();
+  const appreciation = await getTranslations({ locale: params.locale, namespace: "appreciation" });
   const date = (iso: string) =>
     new Date(iso).toLocaleDateString("en-US", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kabul" });
 
@@ -38,6 +40,9 @@ export default async function AdminCertificatesPage({ params }: AdminCertificate
       <header className="hero-panel p-5 sm:p-6">
         <h1 className="text-3xl font-black text-ink-main sm:text-4xl">{t("pageTitle")}</h1>
         <p className="mt-2 text-sm text-ink-soft">{t("pageSubtitle")}</p>
+        <Link className="btn-secondary mt-4" href={`/${params.locale}/admin/certificates/appreciation`}>
+          {appreciation("title")}
+        </Link>
       </header>
 
       <AllCertificates

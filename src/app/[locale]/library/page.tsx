@@ -3,13 +3,20 @@ import { getTranslations } from "next-intl/server";
 import { LibraryComingSoon } from "@/components/coming-soon/library-coming-soon";
 import { DataCostBadge } from "@/components/data-cost-badge";
 import { LibraryForm } from "@/components/forms/library-form";
+import { LibraryCommunity } from "@/components/library-community";
 import { SaveOfflineButton } from "@/components/save-offline-button";
+import { canManageLibraryCommunity } from "@/lib/platform/library-community-access";
+import { getPublishedLibraryGuests } from "@/lib/platform/library-guests";
+import { hasLibraryInvite } from "@/lib/platform/library-private-invite";
 import { getPublicLibrary } from "@/lib/platform/public-data";
+import { getAccessControl } from "@/lib/security/permissions";
 import { getSessionUser } from "@/lib/security/session";
+
+export const dynamic = "force-dynamic";
 
 type LibraryPageProps = {
   params: { locale: string };
-  searchParams: { q?: string };
+  searchParams: { q?: string; communityResult?: string };
 };
 
 export default async function LibraryPage({ params, searchParams }: LibraryPageProps) {
@@ -18,10 +25,17 @@ export default async function LibraryPage({ params, searchParams }: LibraryPageP
   const user = await getSessionUser();
 
   const query = searchParams.q ?? "";
-  const items = await getPublicLibrary(query);
+  const [items, guests, hasInvite, access] = await Promise.all([
+    getPublicLibrary(query),
+    getPublishedLibraryGuests(),
+    user ? hasLibraryInvite() : false,
+    user?.role === "ADMIN" ? getAccessControl() : null,
+  ]);
+  const canManage = canManageLibraryCommunity(access);
 
-  // Show coming soon for everyone when no content exists
-  if (items.length === 0 && !user?.role?.includes("ADMIN")) {
+  // Keep the existing placeholder, but do not let a lack of resources hide
+  // guest announcements or the signed-in invite.
+  if (items.length === 0 && !guests.length && !hasInvite && user?.role !== "ADMIN") {
     return <LibraryComingSoon />;
   }
 
@@ -172,9 +186,15 @@ export default async function LibraryPage({ params, searchParams }: LibraryPageP
             </article>
           ))}
         </div>
-      ) : (
-        <LibraryComingSoon />
-      )}
+      ) : null}
+      <LibraryCommunity
+        locale={locale}
+        guests={guests}
+        hasInvite={hasInvite}
+        canManage={canManage}
+        result={typeof searchParams.communityResult === "string" ? searchParams.communityResult : undefined}
+      />
+      {items.length === 0 ? <LibraryComingSoon /> : null}
     </section>
   );
 }
