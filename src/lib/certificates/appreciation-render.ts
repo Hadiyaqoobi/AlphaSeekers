@@ -1,4 +1,4 @@
-import { APPRECIATION_API, APPRECIATION_LAYOUT_V1, APPRECIATION_LAYOUT_V2, type AppreciationPrintContent } from "./appreciation-types";
+import { APPRECIATION_API, APPRECIATION_LAYOUT_V1, APPRECIATION_LAYOUT_V2, APPRECIATION_LAYOUT_V3, type AppreciationPrintContent } from "./appreciation-types";
 
 export const APPRECIATION_CANVAS = { width: 2000, height: 1414, qrCenter: 1015, qrTop: 973, qrBox: 184 } as const;
 const COLOR = "#25215c";
@@ -50,7 +50,7 @@ export async function paintAppreciation(
   input: DraftArt | AppreciationPrintContent,
   draftMark: string,
 ) {
-  if ("code" in input && ![APPRECIATION_LAYOUT_V1,APPRECIATION_LAYOUT_V2].includes(input.layoutVersion)) throw new Error("Unsupported Appreciation artwork");
+  if ("code" in input && ![APPRECIATION_LAYOUT_V1, APPRECIATION_LAYOUT_V2, APPRECIATION_LAYOUT_V3].includes(input.layoutVersion)) throw new Error("Unsupported Appreciation artwork");
   const { width, height, qrCenter, qrTop, qrBox } = APPRECIATION_CANVAS;
   canvas.width = width;
   canvas.height = height;
@@ -72,7 +72,7 @@ export async function paintAppreciation(
  * resampling. All pixels outside the original/destination crop stay unchanged. */
 export function drawAppreciationBackground(ctx: Pick<CanvasRenderingContext2D, "drawImage"|"fillStyle"|"fillRect">, art: CanvasImageSource, input: DraftArt | AppreciationPrintContent) {
   ctx.drawImage(art, 0, 0);
-  if (!("code" in input) || input.layoutVersion === APPRECIATION_LAYOUT_V2) {
+  if (!("code" in input) || [APPRECIATION_LAYOUT_V2, APPRECIATION_LAYOUT_V3].includes(input.layoutVersion)) {
     ctx.fillStyle = "#ffffff";
     ctx.fillRect(1560,165,270,245);
     ctx.drawImage(art,1560,165,270,245,1490,165,270,245);
@@ -81,7 +81,7 @@ export function drawAppreciationBackground(ctx: Pick<CanvasRenderingContext2D, "
 
 export function drawAppreciationContent(ctx: Pick<CanvasRenderingContext2D, "fillStyle"|"textAlign"|"textBaseline"|"font"|"direction"|"measureText"|"fillText"|"fillRect">, input: DraftArt | AppreciationPrintContent, draftMark: string) {
   const { qrCenter, qrTop, qrBox } = APPRECIATION_CANVAS;
-  const modern = !("code" in input) || input.layoutVersion === APPRECIATION_LAYOUT_V2;
+  const modern = !("code" in input) || [APPRECIATION_LAYOUT_V2, APPRECIATION_LAYOUT_V3].includes(input.layoutVersion);
   if (modern) {
     // Verified blank asset has a two-pixel gold line at y705–706 on pure white.
     // Only the new layout moves it; existing v1 artwork is untouched.
@@ -93,7 +93,7 @@ export function drawAppreciationContent(ctx: Pick<CanvasRenderingContext2D, "fil
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
 
-  const line = (value: string, size: number, x: number, y: number, available: number, family = FONT) => {
+  const line = (value: string, size: number, x: number, y: number, available: number, family = FONT, nameBottom?: number) => {
     ctx.font = `${size}px ${family}`;
     ctx.direction = direction(value);
     while (size > 21 && ctx.measureText(value).width > available) {
@@ -101,10 +101,18 @@ export function drawAppreciationContent(ctx: Pick<CanvasRenderingContext2D, "fil
       ctx.font = `${size}px ${family}`;
     }
     if (ctx.measureText(value).width > available) throw new Error("A certificate field does not fit");
+    // New layout only: position the visible baseline relative to the underline,
+    // after horizontal fitting. Descenders and shaped Dari glyphs keep a gap.
+    if (nameBottom !== undefined) {
+      const descent = ctx.measureText(value).actualBoundingBoxDescent;
+      y = Math.min(610, nameBottom - (Number.isFinite(descent) ? Math.max(0, descent) : 60));
+    }
     ctx.fillText(value, x, y);
   };
   const recipient = `${input.recipientFirstName} ${input.recipientLastName}`;
-  line(recipient, 103, 1000, modern ? 565 : 596, 1370, direction(recipient) === "rtl" ? FONT : SIGNATURE_FONT);
+  const alignName = !("code" in input) || input.layoutVersion === APPRECIATION_LAYOUT_V3;
+  line(recipient, 103, 1000, modern ? 565 : 596, 1370,
+    direction(recipient) === "rtl" ? FONT : SIGNATURE_FONT, alignName ? 638 : undefined);
 
   let fit = false;
   for (let size = 42; size >= 21; size -= 1) {
