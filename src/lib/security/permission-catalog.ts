@@ -26,6 +26,7 @@ export const PERMISSION_MODULES = {
     label: "Library",
     actions: ["view", "edit"],
   },
+  announcements: { label: "Announcements & Meetings", actions: ["publish"] },
   opportunities: {
     label: "Opportunities & Webinars",
     actions: ["view", "edit"],

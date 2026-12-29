@@ -32,6 +32,7 @@ jobs:
       NEXTAUTH_SECRET: ci-dummy-secret-000000000000000000000000
       ALPHASEEKERS_MODE: demo
       RUN_DB_TESTS: "1"
+      ALLOW_SYNTHETIC_ANNOUNCEMENT_TESTS: "1"
 
     steps:
       - uses: actions/checkout@v4
@@ -60,9 +61,13 @@ jobs:
         run: npm run build
 
   # Concurrency + scale stress suite. Heavier (seeds 10k students), so it runs on
-  # pushes to main and on manual dispatch rather than on every PR.
+  # pushes to main, on manual dispatch, and the approved same-repository release PR.
   stress:
-    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    if: >-
+      github.event_name == 'push' || github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'pull_request' &&
+      github.head_ref == 'release/shahla-dec15' &&
+      github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-latest
 
     services:

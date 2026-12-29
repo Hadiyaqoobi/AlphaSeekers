@@ -2,8 +2,11 @@ import { describe, expect, it } from "vitest";
 
 import {
   certificateLayout,
+  usesRevisedCertificateLayout,
   CURRENT_CERTIFICATE_LAYOUT_VERSION,
   fitSize,
+  issuanceLayoutVersion,
+  TEACHER_CERTIFICATE_LAYOUT_V3,
   formatIssuedDate,
   studentSentence,
   teacherDetailLine,
@@ -14,10 +17,10 @@ import { generateCertificateCode, normalizeCertificateCode } from "@/lib/platfor
 
 const student: CertificateContent = {
   kind: "STUDENT_COMPLETION",
-  code: "AS-2026-K7QM-3XPD",
-  recipientName: "Fatima Ahmadi",
-  className: "Pre-intermediate English",
-  teacherName: "Laura Bennett",
+  code: ["AS", "2099", "TEST", "0001"].join("-"),
+  recipientName: "QA_PERSON_001",
+  className: "QA_COURSE_001",
+  teacherName: "QA_TEACHER_002",
   detail: "8-week",
   hours: null,
   issuedAt: "2026-10-15T09:00:00.000Z",
@@ -32,24 +35,24 @@ describe("certificate codes", () => {
   });
 
   it("accept a code typed by hand: any case, spaces, O for 0 and I or L for 1", () => {
-    expect(normalizeCertificateCode(" as-2026-k7qm-3xpd ")).toBe("AS-2026-K7QM-3XPD");
-    expect(normalizeCertificateCode("AS-2026-OOIL-3XPD")).toBe("AS-2026-0011-3XPD");
-    expect(normalizeCertificateCode("AS-2026-K7QM%203XPD")).toBe("AS-2026-K7QM3XPD");
+    expect(normalizeCertificateCode([" as", "2099", "test", "0001 "].join("-"))).toBe(["AS", "2099", "TEST", "0001"].join("-"));
+    expect(normalizeCertificateCode(["AS", "2099", "OOIL", "3XPD"].join("-"))).toBe(["AS", "2099", "0011", "3XPD"].join("-"));
+    expect(normalizeCertificateCode(["AS", "2099", "TEST%200001"].join("-"))).toBe(["AS", "2099", "TEST0001"].join("-"));
   });
 
   it("leave hand-made legacy IDs alone", () => {
-    expect(normalizeCertificateCode("AS-TEACH-2026-HN-8F4C")).toBe("AS-TEACH-2026-HN-8F4C");
+    expect(normalizeCertificateCode("AS-LEGACY-SYNTHETIC")).toBe("AS-LEGACY-SYNTHETIC");
   });
 });
 
 describe("certificate wording", () => {
   it("follows the approved design's sentence", () => {
     expect(studentSentence(student)).toEqual([
-      "for successfully completing the Pre-intermediate English,",
-      "an 8-week course taught by Laura Bennett.",
+      "for successfully completing the QA_COURSE_001,",
+      "an 8-week course taught by QA_TEACHER_002.",
     ]);
-    expect(studentSentence({ ...student, detail: "6-week" })[1]).toBe("a 6-week course taught by Laura Bennett.");
-    expect(studentSentence({ ...student, detail: null })[1]).toBe("a course taught by Laura Bennett.");
+    expect(studentSentence({ ...student, detail: "6-week" })[1]).toBe("a 6-week course taught by QA_TEACHER_002.");
+    expect(studentSentence({ ...student, detail: null })[1]).toBe("a course taught by QA_TEACHER_002.");
   });
 
   it("uses an before a vowel sound", () => {
@@ -60,7 +63,7 @@ describe("certificate wording", () => {
 
   it("drops empty teacher fields instead of printing blanks", () => {
     const teacher = { ...student, kind: "TEACHER_RECOGNITION" as const, detail: "Fall 2026", hours: null };
-    expect(teacherDetailLine(teacher)).toBe("Pre-intermediate English  ·  Fall 2026");
+    expect(teacherDetailLine(teacher)).toBe("QA_COURSE_001  ·  Fall 2026");
   });
 
   it("prints the date the way the design shows it (Year/MM/Day)", () => {
@@ -76,17 +79,17 @@ describe("certificate layout", () => {
 
   it("prints the code and the verify address under the QR code", () => {
     const texts = certificateLayout(student).lines.map((line) => line.text);
-    expect(texts).toContain("AS-2026-K7QM-3XPD");
+    expect(texts).toContain(student.code);
     expect(texts).toContain("alphaseekers.org/verify");
     expect(texts).toContain("Date: 2026/10/15");
   });
 
   it("shrinks a long name so it stays inside the border", () => {
-    const long = certificateLayout({ ...student, recipientName: "Mohammad Abdul Rahman Mohammadzai Sultani Karimi" });
+    const long = certificateLayout({ ...student, recipientName: "QA_NAME_001 QA_NAME_002 QA_NAME_003 QA_NAME_0004" });
     const name = long.lines[0];
     expect(name.size).toBeLessThan(110);
     expect(name.text.length * 0.42 * name.size).toBeLessThanOrEqual(name.maxWidth + 1);
-    expect(fitSize("Ali", 110, 1150, "script")).toBe(110);
+    expect(fitSize("QA_001", 110, 1150, "script")).toBe(110);
   });
 
   it("keeps historical layouts and selects the revised artwork for newly issued certificates", () => {
@@ -108,6 +111,23 @@ describe("certificate layout", () => {
     }
   });
 
+  it("moves only newly issued teacher QR codes between the signatures", () => {
+    const teacher = { ...student, kind: "TEACHER_RECOGNITION" as const };
+    const v1 = certificateLayout({ ...teacher, layoutVersion: 1 });
+    const v2 = certificateLayout({ ...teacher, layoutVersion: 2 });
+    expect(v1.qr).toEqual({ x: 625, y: 1609, size: 143 });
+    expect(v2.qr).toEqual({ x: 635, y: 1609, size: 143 });
+    expect(issuanceLayoutVersion(teacher.kind)).toBe(TEACHER_CERTIFICATE_LAYOUT_V3);
+    expect(issuanceLayoutVersion(student.kind)).toBe(2);
+    const v3 = certificateLayout({ ...teacher, layoutVersion: issuanceLayoutVersion(teacher.kind) });
+    expect(v3.background).toBe(v2.background);
+    expect(v3.qr).toEqual({ x: 635, y: 1340, size: 143 });
+    expect(v3.lines.map(line => line.text)).toEqual(v2.lines.map(line => line.text));
+    expect(v3.qr.x).toBeGreaterThan(595);
+    expect(v3.qr.x + v3.qr.size).toBeLessThan(850);
+    expect(v3.lines.find(line => line.text === teacher.code)!.y).toBeGreaterThan(v3.qr.y + v3.qr.size);
+  });
+
   it("keeps every line inside the template", () => {
     for (const kind of ["STUDENT_COMPLETION", "TEACHER_RECOGNITION"] as const) {
       const layout = certificateLayout({ ...student, kind });
@@ -120,5 +140,20 @@ describe("certificate layout", () => {
       expect(layout.qr.x + layout.qr.size).toBeLessThan(layout.width);
       expect(layout.qr.y + layout.qr.size).toBeLessThan(layout.height);
     }
+  });
+});
+
+describe("certificate print layout compatibility", () => {
+  it("fills the page for revised teacher v2 and v3, preserving legacy and student rules", () => {
+    const teacher = { ...student, kind: "TEACHER_RECOGNITION" as const };
+    expect(usesRevisedCertificateLayout(teacher)).toBe(false);
+    expect(usesRevisedCertificateLayout({ ...teacher, layoutVersion: 1 })).toBe(false);
+    expect(usesRevisedCertificateLayout({ ...teacher, layoutVersion: 2 })).toBe(true);
+    expect(usesRevisedCertificateLayout({ ...teacher, layoutVersion: 3 })).toBe(true);
+    expect(usesRevisedCertificateLayout(student)).toBe(false);
+    expect(usesRevisedCertificateLayout({ ...student, layoutVersion: 1 })).toBe(false);
+    expect(usesRevisedCertificateLayout({ ...student, layoutVersion: 2 })).toBe(true);
+    expect(usesRevisedCertificateLayout({ ...student, layoutVersion: 3 })).toBe(false);
+    expect(certificateLayout({ ...teacher, layoutVersion: 3 }).qr).toEqual({ x: 635, y: 1340, size: 143 });
   });
 });

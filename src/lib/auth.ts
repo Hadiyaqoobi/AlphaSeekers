@@ -279,6 +279,8 @@ export const authOptions: NextAuthOptions = {
             return `/fa/login?${GOOGLE_ERROR_PARAM}=ACCOUNT_DEACTIVATED`;
           }
 
+          await prisma.user.updateMany({ where: { id: existing.id, email: decision.email }, data: { announcementVerifiedEmail: decision.email } });
+
           // Link, do not duplicate: this is the existing account, whatever way
           // it was originally created. Role is READ, never written — Google
           // sign-in can never grant or raise privilege.
@@ -299,6 +301,7 @@ export const authOptions: NextAuthOptions = {
           data: {
             name: decision.name,
             email: decision.email,
+            announcementVerifiedEmail: decision.email,
             role: "STUDENT",
             requestedRole: "STUDENT",
             // Signing up has not waited on an admin since the register route

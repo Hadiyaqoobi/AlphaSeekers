@@ -17,10 +17,11 @@ import { randomInt } from "node:crypto";
 
 import { Prisma, type CertificateKind } from "@prisma/client";
 
-import { CURRENT_CERTIFICATE_LAYOUT_VERSION, type CertificateContent } from "@/lib/certificates/layout";
+import { issuanceLayoutVersion, type CertificateContent } from "@/lib/certificates/layout";
 import { deliverWithFallback, sendDirectEmail } from "@/lib/integrations/notifications";
 import { prisma } from "@/lib/prisma";
 import { readThroughPublicCache } from "@/lib/platform/public-cache";
+import { readLegacyCertificate } from "@/lib/platform/legacy-certificates";
 
 // Crockford base32: no I, L, O or U, so a code read aloud or typed from paper
 // cannot be confused (0/O, 1/I/L).
@@ -65,26 +66,6 @@ export type VerifiedCertificate = CertificateContent & {
   legacyStart?: string;
 };
 
-/**
- * Certificates issued by hand before the platform could issue them. Their QR
- * codes are already printed, so they must keep verifying.
- */
-const LEGACY: Record<string, VerifiedCertificate> = {
-  "AS-TEACH-2026-HN-8F4C": {
-    kind: "TEACHER_RECOGNITION",
-    code: "AS-TEACH-2026-HN-8F4C",
-    recipientName: "Hadia Noori",
-    className: "Pre-intermediate English",
-    teacherName: "Hadia Noori",
-    detail: null,
-    hours: null,
-    issuedAt: "2026-09-30T12:00:00.000Z",
-    revokedAt: null,
-    legacyPdf: "/certificates/Hadia-Noori-AlphaSeekers-Teaching-Certificate.pdf",
-    legacyRole: "Volunteer teacher",
-    legacyStart: "20 August 2026",
-  },
-};
 
 type CertificateRow = {
   layoutVersion: number;
@@ -134,9 +115,9 @@ function toVerified(row: CertificateRow): VerifiedCertificate {
  */
 export async function findCertificateForVerify(rawCode: string): Promise<VerifiedCertificate | null> {
   const code = normalizeCertificateCode(rawCode);
-  if (LEGACY[code]) return LEGACY[code];
-  // Cheap rejection before any database work: a real code always looks like this.
-  if (!/^AS-\d{4}-[0-9A-Z]{4}-[0-9A-Z]{4}$/.test(code)) return null;
+  // Legacy hand-made codes are not part of the generated-code namespace.
+  // Only those codes consult the private legacy archive, never the database.
+  if (!/^AS-\d{4}-[0-9A-Z]{4}-[0-9A-Z]{4}$/.test(code)) return readLegacyCertificate(code);
 
   return readThroughPublicCache(
     "certificates",
@@ -324,7 +305,7 @@ async function createCertificates(
           data: {
             code,
             kind: person.kind,
-            layoutVersion: CURRENT_CERTIFICATE_LAYOUT_VERSION,
+            layoutVersion: issuanceLayoutVersion(person.kind),
             userId: person.userId,
             classId: course.classId,
             recipientName: person.name.trim(),

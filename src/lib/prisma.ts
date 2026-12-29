@@ -62,8 +62,12 @@ const PUBLIC_SCOPES_BY_MODEL: Record<string, PublicScope[]> = {
   Webinar: ["webinars", "landing"],
   Opportunity: ["opportunities", "landing"],
   LibraryResource: ["library"],
+  LibraryGuest: ["library-guests"],
+  LibraryCompletedBook: ["library-guests"],
   StudentPost: ["stories"],
   Certificate: ["certificates"],
+  AppreciationCertificate: ["appreciation-certificates"],
+  Achievement: ["achievements"],
 };
 
 /**

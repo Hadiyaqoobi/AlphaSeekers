@@ -86,12 +86,14 @@ async function runDrain(): Promise<void> {
     for (let i = 0; i < MAX_BATCHES; i += 1) {
       const result = await drainOnce({ workerId: `web-${process.pid}`, batchSize: BATCH_SIZE });
       retried += result.retried;
-      if (result.processed === 0) break;
+      if (result.processed === 0 && (result.announcementProcessed ?? 0) === 0) break;
     }
 
     if (retried > 0) {
       followUpMs = await msUntilNextRetry();
     }
+    const announcementWake = await (await import("@/lib/platform/announcements")).nextAnnouncementWakeMs(RETRY_FOLLOW_UP_MS);
+    if (announcementWake !== null) followUpMs = Math.min(followUpMs ?? Infinity, announcementWake);
   } catch (error) {
     logger.warn("background job drain failed; the hourly drain will pick the work up", {
       error: error instanceof Error ? error.message : String(error),

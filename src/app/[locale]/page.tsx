@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { getSessionUser } from "@/lib/security/session";
 import { getPublicLandingHighlights, getPublicSiteSettings } from "@/lib/platform/public-data";
 import { LandingShell } from "@/components/landing/LandingShell";
+import { HomeAchievements } from "@/components/achievements/home-section";
 
 type HomePageProps = { params: { locale: string } };
 
@@ -51,6 +52,7 @@ export default async function HomePage({ params }: HomePageProps) {
       }}
       contactEmail={settings.contactEmail}
       highlights={highlights}
+      achievements={<HomeAchievements locale={locale} />}
     />
   );
 }

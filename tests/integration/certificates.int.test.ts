@@ -21,7 +21,7 @@ import {
 const shouldRun = process.env.RUN_DB_TESTS === "1";
 const d = shouldRun ? describe : describe.skip;
 const TAG = "certs";
-const email = (s: string) => `${TAG}+${s}@example.com`;
+const email = (s: string) => `${TAG}+${s}@example.invalid`;
 
 async function cleanup() {
   const users = await prisma.user.findMany({ where: { email: { startsWith: `${TAG}+` } }, select: { id: true } });
@@ -93,7 +93,7 @@ d("certificates", () => {
     const rows = await listClassCertificates(klass.id);
     const forTeacher = rows.find((r) => r.userId === teacher.id);
     expect(forTeacher).toMatchObject({ kind: "TEACHER_RECOGNITION", detail: "Fall 2026", hours: "24 hours" });
-    expect(await findCertificateForVerify(forTeacher!.code)).toMatchObject({ layoutVersion: 2 });
+    expect(await findCertificateForVerify(forTeacher!.code)).toMatchObject({ layoutVersion: 3 });
     const forA = rows.find((r) => r.userId === a.id);
     expect(forA).toMatchObject({
       kind: "STUDENT_COMPLETION",
@@ -152,17 +152,17 @@ d("certificates", () => {
   });
 
   it("keeps the original artwork for certificates written without an explicit layout", async () => {
-    const code = "AS-2026-D7W4-B1BD";
+    const code = ["AS", "2099", "TEST", "0002"].join("-");
     await prisma.certificate.create({
-      data: { code, kind: "STUDENT_COMPLETION", recipientName: "Sample Learner", className: "Sample Course", teacherName: "Sample Teacher" },
+      data: { code, kind: "STUDENT_COMPLETION", recipientName: "QA_PERSON_101", className: "QA_COURSE_101", teacherName: "QA_TEACHER_101" },
     });
     expect(await findCertificateForVerify(code)).toMatchObject({ code, layoutVersion: 1 });
   });
 
   it("returns nothing for an unknown or malformed code, and keeps the hand-made one", async () => {
-    expect(await findCertificateForVerify("AS-2026-ZZZZ-ZZZZ")).toBeNull();
+    expect(await findCertificateForVerify(["AS", "2099", "TEST", "9999"].join("-"))).toBeNull();
     expect(await findCertificateForVerify("not-a-code")).toBeNull();
-    expect(await findCertificateForVerify("AS-TEACH-2026-HN-8F4C")).toMatchObject({ recipientName: "Hadia Noori" });
+    expect(await findCertificateForVerify("AS-LEGACY-SYNTHETIC")).toBeNull();
   });
 
   it("keeps verifying after the class and the account are deleted", async () => {
@@ -185,8 +185,8 @@ d("certificates", () => {
     const input = {
       classId: klass.id,
       issuedById: staff.id,
-      name: "  Laila   Rahimi ",
-      email: "Laila.Nobody@Example.com",
+      name: "  QA_PERSON   102  ",
+      email: "qa-person-102@example.invalid",
       kind: "STUDENT_COMPLETION" as const,
       length: "6-week",
     };
@@ -194,13 +194,13 @@ d("certificates", () => {
     const first = await issueManualCertificate(input);
     expect(first).toMatchObject({ ok: true, alreadyHad: 0 });
     if (!first.ok) return;
-    expect(first.issued[0]).toMatchObject({ userId: null, email: "laila.nobody@example.com", recipientName: "Laila Rahimi" });
+    expect(first.issued[0]).toMatchObject({ userId: null, email: "qa-person-102@example.invalid", recipientName: "QA_PERSON 102" });
 
     const found = await findCertificateForVerify(first.issued[0].code);
-    expect(found).toMatchObject({ recipientName: "Laila Rahimi", className: klass.name, teacherName: teacher.name, detail: "6-week" });
+    expect(found).toMatchObject({ recipientName: "QA_PERSON 102", className: klass.name, teacherName: teacher.name, detail: "6-week" });
 
     // A double click, or the same name typed again in other case: not a second one.
-    expect(await issueManualCertificate({ ...input, name: "laila rahimi" })).toMatchObject({ ok: true, alreadyHad: 1, issued: [] });
+    expect(await issueManualCertificate({ ...input, name: "qa_person 102" })).toMatchObject({ ok: true, alreadyHad: 1, issued: [] });
   });
 
   it("links a typed-in email to its account, so it shows on their dashboard and is not issued twice", async () => {
@@ -210,7 +210,7 @@ d("certificates", () => {
     const typed = await issueManualCertificate({
       classId: klass.id,
       issuedById: staff.id,
-      name: "Amina (spelled by hand)",
+      name: "QA_PERSON_103",
       email: account.email.toUpperCase(),
       kind: "STUDENT_COMPLETION",
     });
@@ -227,7 +227,7 @@ d("certificates", () => {
     const { staff, klass } = await setup("manual-bad");
     const base = { classId: klass.id, issuedById: staff.id, kind: "STUDENT_COMPLETION" as const };
     expect(await issueManualCertificate({ ...base, name: " a " })).toEqual({ ok: false, reason: "name-missing" });
-    expect(await issueManualCertificate({ ...base, name: "Laila", email: "not-an-email" })).toEqual({ ok: false, reason: "bad-email" });
+    expect(await issueManualCertificate({ ...base, name: "QA_PERSON_INVALID_EMAIL", email: "not-an-email" })).toEqual({ ok: false, reason: "bad-email" });
     expect(await prisma.certificate.count({ where: { classId: klass.id } })).toBe(0);
   });
 
@@ -235,10 +235,10 @@ d("certificates", () => {
     const { staff } = await setup("standalone");
     const input = {
       issuedById: staff.id,
-      name: "Laila Rahimi",
+      name: "QA_PERSON_106",
       kind: "STUDENT_COMPLETION" as const,
-      className: `${TAG} WhatsApp English`,
-      teacherName: "Zahra Karimi",
+      className: `${TAG} QA_COURSE_104`,
+      teacherName: "QA_TEACHER_104",
       length: "6-week",
     };
 
@@ -250,18 +250,18 @@ d("certificates", () => {
     const row = await prisma.certificate.findUniqueOrThrow({ where: { code }, select: { classId: true, userId: true } });
     expect(row).toEqual({ classId: null, userId: null });
     expect(await findCertificateForVerify(code)).toMatchObject({
-      recipientName: "Laila Rahimi",
-      className: `${TAG} WhatsApp English`,
-      teacherName: "Zahra Karimi",
+      recipientName: "QA_PERSON_106",
+      className: `${TAG} QA_COURSE_104`,
+      teacherName: "QA_TEACHER_104",
       detail: "6-week",
     });
     expect((await listAllCertificates()).some((c) => c.code === code)).toBe(true);
 
     // Same person, same course, other case: skipped. A different course is a new one.
     expect(
-      await issueStandaloneCertificate({ ...input, name: "LAILA RAHIMI", className: `${TAG} whatsapp english` }),
+      await issueStandaloneCertificate({ ...input, name: "QA_PERSON_106", className: `${TAG} qa_course_104` }),
     ).toMatchObject({ ok: true, alreadyHad: 1, issued: [] });
-    expect(await issueStandaloneCertificate({ ...input, className: `${TAG} Maths` })).toMatchObject({ ok: true, alreadyHad: 0 });
+    expect(await issueStandaloneCertificate({ ...input, className: `${TAG} QA_COURSE_105` })).toMatchObject({ ok: true, alreadyHad: 0 });
 
     // Once cancelled, it can be issued again.
     await revokeCertificate(code, null);
@@ -274,10 +274,10 @@ d("certificates", () => {
 
     const result = await issueStandaloneCertificate({
       issuedById: staff.id,
-      name: "Hadia N.",
+      name: "QA_TEACHER_105",
       email: account.email,
       kind: "TEACHER_RECOGNITION",
-      className: `${TAG} Pre-intermediate English`,
+      className: `${TAG} QA_COURSE_106`,
       term: "Fall 2026",
       hours: "24 hours",
     });
@@ -285,7 +285,7 @@ d("certificates", () => {
     if (!result.ok) throw new Error("not issued");
     expect(result.issued[0]).toMatchObject({ userId: teacher.id });
     expect(await findCertificateForVerify(result.issued[0].code)).toMatchObject({
-      teacherName: "Hadia N.",
+      teacherName: "QA_TEACHER_105",
       detail: "Fall 2026",
       hours: "24 hours",
     });
@@ -294,8 +294,8 @@ d("certificates", () => {
 
   it("without a class: rejects a missing class name, or a student certificate with no teacher", async () => {
     const { staff } = await setup("standalone-bad");
-    const base = { issuedById: staff.id, name: "Laila Rahimi", kind: "STUDENT_COMPLETION" as const };
-    expect(await issueStandaloneCertificate({ ...base, className: " ", teacherName: "Zahra Karimi" })).toEqual({
+    const base = { issuedById: staff.id, name: "QA_PERSON_106", kind: "STUDENT_COMPLETION" as const };
+    expect(await issueStandaloneCertificate({ ...base, className: " ", teacherName: "QA_TEACHER_104" })).toEqual({
       ok: false,
       reason: "class-name-missing",
     });

@@ -40,7 +40,10 @@ export type PublicScope =
   | "webinars"
   | "opportunities"
   | "stories"
-  | "certificates";
+  | "certificates"
+  | "achievements"
+  | "library-guests"
+  | "appreciation-certificates";
 
 type Entry = {
   value: unknown;
@@ -48,6 +51,7 @@ type Entry = {
   scope: PublicScope;
   load: () => Promise<unknown>;
   shouldCache?: (value: never) => boolean;
+  failClosed?: boolean;
 };
 
 type ReadOptions<T> = {
@@ -57,6 +61,10 @@ type ReadOptions<T> = {
    * same key is dropped so a story that was unpublished stops being served.
    */
   shouldCache?: (value: T) => boolean;
+  /** Never return stale content after an unpublish or database failure. */
+  failClosed?: boolean;
+  /** Cap this reader’s cache age without changing other public pages. */
+  maxTtlMs?: number;
 };
 
 type CacheState = {
@@ -143,6 +151,7 @@ async function loadAndStore<T>(
   scope: PublicScope,
   load: () => Promise<T>,
   shouldCache?: (value: T) => boolean,
+  failClosed = false,
 ): Promise<T> {
   const { inflight } = state();
 
@@ -152,8 +161,12 @@ async function loadAndStore<T>(
   if (pending) return pending as Promise<T>;
 
   const startedAt = Date.now();
+  const invalidation = state().staleBefore.get(scope);
   const promise = (async () => {
     const value = await load();
+    if (failClosed && invalidation !== state().staleBefore.get(scope)) {
+      throw new Error("Public content invalidated during refresh");
+    }
     if (shouldCache && !shouldCache(value)) {
       state().entries.delete(cacheKey);
       return value;
@@ -166,6 +179,7 @@ async function loadAndStore<T>(
       scope,
       load,
       shouldCache: shouldCache as Entry["shouldCache"],
+      failClosed,
     });
     return value;
   })();
@@ -194,7 +208,7 @@ export async function readThroughPublicCache<T>(
   load: () => Promise<T>,
   options: ReadOptions<T> = {},
 ): Promise<T> {
-  const ttl = ttlMs();
+  const ttl = Math.min(ttlMs(), options.maxTtlMs ?? Infinity);
   if (ttl === 0) return load();
 
   const cacheKey = `${scope}:${key}`;
@@ -204,9 +218,9 @@ export async function readThroughPublicCache<T>(
   }
 
   try {
-    return await loadAndStore(cacheKey, scope, load, options.shouldCache);
+    return await loadAndStore(cacheKey, scope, load, options.shouldCache, options.failClosed);
   } catch (error) {
-    if (existing) return existing.value as T;
+    if (existing && !options.failClosed) return existing.value as T;
     throw error;
   }
 }
@@ -216,7 +230,9 @@ export async function readThroughPublicCache<T>(
  * Also schedules a reload of the scope's entries, see `scheduleScopeReload`.
  */
 export function invalidatePublicCache(scope: PublicScope): void {
-  state().staleBefore.set(scope, Date.now() + SETTLE_MS);
+  const marks = state().staleBefore;
+  const mark = Date.now() + SETTLE_MS;
+  marks.set(scope, (scope === "achievements" || scope === "library-guests" || scope === "appreciation-certificates") ? Math.max(mark, (marks.get(scope) ?? 0) + 1) : mark);
   scheduleScopeReload(scope);
 }
 
@@ -259,6 +275,7 @@ async function reloadScope(scope: PublicScope): Promise<void> {
         entry.scope,
         entry.load,
         entry.shouldCache as ((value: unknown) => boolean) | undefined,
+        entry.failClosed,
       );
     } catch {
       // Keep the old value; the next reader or the daily refresh tries again.
@@ -286,6 +303,7 @@ export async function refreshPublicCache(): Promise<{ refreshed: number; failed:
         entry.scope,
         entry.load,
         entry.shouldCache as ((value: unknown) => boolean) | undefined,
+        entry.failClosed,
       );
       refreshed += 1;
     } catch {
