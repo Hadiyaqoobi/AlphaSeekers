@@ -4,7 +4,7 @@ import { Prisma } from "@prisma/client";
 import QRCode from "qrcode";
 
 import type { ValidatedAppreciationDraft } from "@/lib/certificates/appreciation-fields";
-import { APPRECIATION_LAYOUT_V2, type AppreciationPrintContent } from "@/lib/certificates/appreciation-types";
+import { APPRECIATION_LAYOUT_V3, type AppreciationPrintContent } from "@/lib/certificates/appreciation-types";
 import {
   APPRECIATION_VERIFY_SELECT,
   generateAppreciationCode,
@@ -51,7 +51,7 @@ export async function issueAppreciation(draft: ValidatedAppreciationDraft, actor
     const code = generateAppreciationCode();
     try {
       await prisma.appreciationCertificate.create({
-        data: { ...draft, id, code, layoutVersion: APPRECIATION_LAYOUT_V2, issuedById: actorId, emailDeliveryState: draft.recipientEmail ? "CLAIMED" : null },
+        data: { ...draft, id, code, layoutVersion: APPRECIATION_LAYOUT_V3, issuedById: actorId, emailDeliveryState: draft.recipientEmail ? "CLAIMED" : null },
         select: { id: true },
       });
       return { kind: "issued", code } as const;

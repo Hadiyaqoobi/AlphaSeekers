@@ -36,6 +36,31 @@ describe("flattened email rendering",()=>{
     expect(v1.equals(v2)).toBe(false);
     await expect(renderStandaloneCertificate("appreciation",blank(1414),{...content,layoutVersion:99})).rejects.toThrow();
   });
+  it.each([["Synthetic", "Recipient"], ["Elizabeth", "Young"], ["نمونه", "آزمایشی"], ["A".repeat(35), "G".repeat(35)]])(
+    "places the v3 name safely just above the line while leaving all other v2 pixels unchanged (%s %s)", async (recipientFirstName, recipientLastName) => {
+      const code="AS-APP-2026-0000-0000-0001";
+      const content={code,recipientFirstName,recipientLastName,reason:"Synthetic reason",awardDate:"2026-12-29",instructorName:null,layoutVersion:2,qr:qr(code)};
+      const art=blank(1414);
+      const pixels=async(version:number)=>{
+        const canvas=createCanvas(2000,1414), ctx=canvas.getContext("2d");
+        ctx.drawImage(await loadImage(await renderStandaloneCertificate("appreciation",art,{...content,layoutVersion:version})),0,0);
+        return Buffer.from(ctx.getImageData(0,0,2000,1414).data);
+      };
+      const v2=await pixels(2), v3=await pixels(3);
+      const bottom=(p:Buffer)=>{
+        for(let y=649;y>=440;y--) for(let x=300;x<1700;x++) {
+          const i=(y*2000+x)*4;
+          if(p[i]<180 && p[i+1]<180 && p[i+2]<210) return y;
+        }
+        return -1;
+      };
+      expect(bottom(v3)).toBeGreaterThan(bottom(v2));
+      expect(bottom(v3)).toBeLessThan(645);
+      expect(bottom(v3)).toBeGreaterThan(610);
+      expect(v2.subarray(0,440*8000).equals(v3.subarray(0,440*8000))).toBe(true);
+      expect(v2.subarray(650*8000).equals(v3.subarray(650*8000))).toBe(true);
+    }
+  );
   it("renders a Reader certificate with dynamic title author and date, rejecting wrong-size art",async()=>{
     const code="AS-READ-2026-0000-0000-0001";
     const content={code,recipientFirstName:"Synthetic",recipientLastName:"Reader",bookTitle:"A synthetic test title",authorName:"Synthetic author",readingMonth:"2026-12",awardDate:"2026-12-29",layoutVersion:1,qr:qr(code)};

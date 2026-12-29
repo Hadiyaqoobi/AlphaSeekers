@@ -79,10 +79,20 @@ suite("Appreciation persistence against Postgres", () => {
     expect(results.map((item) => item.kind).sort()).toEqual(["issued", "replayed"]);
     const issued = results.find((item) => item.kind === "issued");
     expect(issued?.code).toMatch(/^AS-APP-/);
+    expect(await getAppreciationPrintForStaff(issued!.code)).toMatchObject({ layoutVersion: 3 });
     expect(await issueAppreciation({ ...draft, reason: "Changed reason" }, issuedById, request)).toEqual({ kind: "conflict" });
     const fresh = await issueAppreciation(draft, issuedById, "123e4567-e89b-42d3-a456-426614174001");
     expect(fresh.kind).toBe("issued");
     expect(await prisma.appreciationCertificate.count({ where: { issuedById } })).toBe(2);
+  });
+
+  it("keeps version two printable with its original layout and QR code after v3 issuance", async () => {
+    await prisma.appreciationCertificate.create({ data: { ...base, code, layoutVersion: 2 } });
+    const original = await getAppreciationPrintForStaff(code);
+    const { layoutVersion: _layout, issuedById, ...draft } = base;
+    await issueAppreciation(draft, issuedById, "123e4567-e89b-42d3-a456-426614174002");
+    expect(original?.layoutVersion).toBe(2);
+    expect(await getAppreciationPrintForStaff(code)).toEqual(original);
   });
 
   it("keeps printable fields private and invalidates a cached verification as soon as staff cancel", async () => {

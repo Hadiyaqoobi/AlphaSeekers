@@ -3,7 +3,7 @@ import { createCanvas, GlobalFonts, loadImage } from "@napi-rs/canvas";
 import { join } from "node:path";
 import { APPRECIATION_CANVAS, drawAppreciationContent, drawAppreciationBackground } from "./appreciation-render";
 import { READER_CANVAS, drawReaderContent } from "./reader-render";
-import { APPRECIATION_LAYOUT_V1, APPRECIATION_LAYOUT_V2, type AppreciationPrintContent } from "./appreciation-types";
+import { APPRECIATION_LAYOUT_V1, APPRECIATION_LAYOUT_V2, APPRECIATION_LAYOUT_V3, type AppreciationPrintContent } from "./appreciation-types";
 import type { ReaderPrintContent } from "./reader-types";
 
 let registered = false;
@@ -26,7 +26,7 @@ function ensureFonts() {
 export async function renderStandaloneCertificate(kind: "appreciation", art: Buffer, content: AppreciationPrintContent): Promise<Buffer>;
 export async function renderStandaloneCertificate(kind: "reader", art: Buffer, content: ReaderPrintContent): Promise<Buffer>;
 export async function renderStandaloneCertificate(kind: "appreciation"|"reader", art: Buffer, content: AppreciationPrintContent|ReaderPrintContent) {
-  if (kind === "appreciation" && ![APPRECIATION_LAYOUT_V1,APPRECIATION_LAYOUT_V2].includes(content.layoutVersion) ||
+  if (kind === "appreciation" && ![APPRECIATION_LAYOUT_V1, APPRECIATION_LAYOUT_V2, APPRECIATION_LAYOUT_V3].includes(content.layoutVersion) ||
       kind === "reader" && content.layoutVersion !== 1) throw new Error("Unsupported certificate version");
   ensureFonts();
   const size = kind === "appreciation" ? APPRECIATION_CANVAS : READER_CANVAS;
