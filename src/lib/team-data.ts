@@ -50,18 +50,6 @@ export const teamMembers: TeamMember[] = [
       "برنامه‌های آموزشی ما را هماهنگ می‌کند و معلمان داوطلب را با شاگردان در ۲۸ صنف هفتگی وصل می‌کند.",
     order: 3,
   },
-  {
-    id: "naweed",
-    name: "Naweed Dawlat",
-    nameDari: "نوید دولت",
-    role: "Human Resources Manager",
-    roleDari: "مدیر منابع بشری",
-    photo: null,
-    bio: "Manages our growing team of volunteers, ensuring every teacher and team member has the support they need.",
-    bioDari:
-      "تیم در حال رشد داوطلبان ما را مدیریت می‌کند و اطمینان حاصل می‌کند که هر معلم و عضو تیم حمایت لازم را دارد.",
-    order: 4,
-  },
   // Sahar requested Farkhunda be added (QA cover note 2026-04-19) — no photo,
   // avatar is used instead. Bio + Dari content still needs Sahar's review.
   {
@@ -75,6 +63,6 @@ export const teamMembers: TeamMember[] = [
     bio: "Part of the AlphaSeekers team, supporting the mission to expand access to free education for Afghan students.",
     bioDari:
       "Part of the AlphaSeekers team, supporting the mission to expand access to free education for Afghan students.", // TODO: NEEDS DARI TRANSLATION FROM TEAM
-    order: 5,
+    order: 4,
   },
 ];
