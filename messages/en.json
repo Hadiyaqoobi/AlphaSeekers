@@ -921,6 +921,37 @@
     "openOpportunity": "Open opportunity"
   },
   "library": {
+    "completedBooks": {
+      "title": "Completed books",
+      "description": "A permanent record of our monthly reading and guest discussions.",
+      "bookTitle": "Book title",
+      "readingMonth": "Reading month",
+      "completionDate": "Completion date",
+      "guestFirstName": "Guest first name",
+      "guestLastName": "Guest last name",
+      "guestProfession": "Guest profession or title",
+      "recordingUrl": "YouTube recording (optional)",
+      "photo": "Guest photo (optional)",
+      "photoHelp": "PNG only, up to 512 KB and one megapixel. Photo metadata is removed. Use a photo the guest permits us to publish.",
+      "removePhoto": "Remove current photo",
+      "consent": "I have permission to publish these details and any photo or recording on the public Library page.",
+      "save": "Save and publish book",
+      "publish": "Publish completed book",
+      "manage": "Manage completed books",
+      "published": "Published",
+      "withdrawn": "Unpublished",
+      "withdraw": "Unpublish book",
+      "watch": "Watch the discussion",
+      "result": {
+        "invalidBook": "Check the title, guest information, reading month, completion date and YouTube link.",
+        "needConsent": "Confirm permission before publishing.",
+        "invalidPhoto": "Choose a valid photo up to 512 KB, or remove the current photo.",
+        "bookNotFound": "Book not found or already unpublished.",
+        "monthExists": "A book already exists for this month. Edit that record instead.",
+        "bookSaved": "Completed book published.",
+        "bookWithdrawn": "Completed book unpublished."
+      }
+    },
     "community": {
       "title": "Library community",
       "description": "Meet recent Library guests and see the books they discussed.",

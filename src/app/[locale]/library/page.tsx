@@ -1,8 +1,11 @@
 import { getTranslations } from "next-intl/server";
+import Link from "next/link";
 
 import { LibraryComingSoon } from "@/components/coming-soon/library-coming-soon";
 import { DataCostBadge } from "@/components/data-cost-badge";
 import { LibraryForm } from "@/components/forms/library-form";
+import { LibraryCompletedBooks } from "@/components/library-completed-books";
+import { getManagedCompletedBooks, getPublishedCompletedBooks } from "@/lib/platform/library-completed-books";
 import { LibraryCommunity } from "@/components/library-community";
 import { SaveOfflineButton } from "@/components/save-offline-button";
 import { canManageLibraryCommunity } from "@/lib/platform/library-community-access";
@@ -16,7 +19,7 @@ export const dynamic = "force-dynamic";
 
 type LibraryPageProps = {
   params: { locale: string };
-  searchParams: { q?: string; communityResult?: string };
+  searchParams: { q?: string; communityResult?: string; bookResult?: string };
 };
 
 export default async function LibraryPage({ params, searchParams }: LibraryPageProps) {
@@ -25,17 +28,19 @@ export default async function LibraryPage({ params, searchParams }: LibraryPageP
   const user = await getSessionUser();
 
   const query = searchParams.q ?? "";
-  const [items, guests, hasInvite, access] = await Promise.all([
+  const [items, guests, hasInvite, access, books] = await Promise.all([
     getPublicLibrary(query),
     getPublishedLibraryGuests(),
     user ? hasLibraryInvite() : false,
     user?.role === "ADMIN" ? getAccessControl() : null,
+    getPublishedCompletedBooks(),
   ]);
   const canManage = canManageLibraryCommunity(access);
+  const managedBooks = canManage ? await getManagedCompletedBooks() : null;
 
   // Keep the existing placeholder, but do not let a lack of resources hide
   // guest announcements or the signed-in invite.
-  if (items.length === 0 && !guests.length && !hasInvite && user?.role !== "ADMIN") {
+  if (items.length === 0 && !guests.length && !books.length && !hasInvite && !user) {
     return <LibraryComingSoon />;
   }
 
@@ -87,6 +92,22 @@ export default async function LibraryPage({ params, searchParams }: LibraryPageP
           </form>
         )}
       </header>
+
+      {/* Meeting URLs are only exposed by the authenticated announcements page;
+          never include a private meeting URL in this public library response. */}
+      {user ? (
+        <section className="panel mb-6 space-y-3 p-5" aria-labelledby="library-meetings-title">
+          <h2 id="library-meetings-title" className="text-xl font-bold text-ink-main">
+            {locale === "fa" ? "جلسات ماهانه کتاب‌خوانی" : "Monthly book club meetings"}
+          </h2>
+          <p className="text-sm text-ink-soft">
+            {locale === "fa" ? "زمان جلسه و لینک Google Meet را در اعلان‌ها ببینید." : "Find the meeting time and Google Meet link in registered-user announcements."}
+          </p>
+          <Link href={`/${locale}/announcements`} className="btn-secondary">
+            {locale === "fa" ? "جلسات کتاب‌خوانی" : "Book club meetings"}
+          </Link>
+        </section>
+      ) : null}
 
       {/* Admin Form */}
       {user?.role === "ADMIN" ? (
@@ -187,6 +208,7 @@ export default async function LibraryPage({ params, searchParams }: LibraryPageP
           ))}
         </div>
       ) : null}
+      <LibraryCompletedBooks locale={locale} books={books} managed={managedBooks} result={typeof searchParams.bookResult === "string" ? searchParams.bookResult : undefined} />
       <LibraryCommunity
         locale={locale}
         guests={guests}

@@ -29,6 +29,7 @@ export function getRegisteredTypes(): string[] {
 
 export type DrainResult = {
   processed: number;
+  announcementProcessed: number;
   succeeded: number;
   retried: number;
   deadLettered: number;
@@ -40,11 +41,11 @@ export type DrainResult = {
  * An unknown job type is treated as a failure (so it retries then dead-letters,
  * surfacing the misconfiguration rather than silently vanishing).
  */
-export async function drainOnce(opts: { workerId: string; batchSize?: number } = { workerId: "worker" }): Promise<DrainResult> {
+export async function drainOnce(opts: { workerId: string; batchSize?: number; announcementSend?: (to:string,subject:string,text:string)=>Promise<void> } = { workerId: "worker" }): Promise<DrainResult> {
   const batchSize = opts.batchSize ?? 10;
   const jobs = await claim(opts.workerId, batchSize);
 
-  const result: DrainResult = { processed: jobs.length, succeeded: 0, retried: 0, deadLettered: 0 };
+  const result: DrainResult = { processed: jobs.length, announcementProcessed: 0, succeeded: 0, retried: 0, deadLettered: 0 };
 
   for (const job of jobs) {
     const outcome = await runJob(job);
@@ -53,6 +54,7 @@ export async function drainOnce(opts: { workerId: string; batchSize?: number } =
     else result.deadLettered += 1;
   }
 
+  if (jobs.length === 0) result.announcementProcessed = await (await import("@/lib/platform/announcements")).drainAnnouncementEmails(opts.announcementSend);
   return result;
 }
 
@@ -126,7 +128,7 @@ export async function runWorker(opts: {
       continue;
     }
 
-    if (drained.processed === 0) {
+    if (drained.processed === 0 && drained.announcementProcessed === 0) {
       await sleep(idleMs);
       sinceReap += idleMs;
     } else {

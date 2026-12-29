@@ -4,6 +4,7 @@ import { notFound, redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 
 import { ClassPeriodDates } from "@/components/classes/class-period-dates";
+import { TeacherNameEditor } from "@/components/admin/teacher-name-editor";
 import { AdminClassActions } from "@/components/admin/admin-class-actions";
 import { ClassCertificates } from "@/components/admin/class-certificates";
 import { ClassDangerZone } from "@/components/admin/class-danger-zone";
@@ -105,9 +106,12 @@ export default async function AdminClassDetailPage({ params }: AdminClassDetailP
         </div>
         <p className="mt-3 max-w-3xl text-sm leading-7 text-ink-main">{record.description}</p>
         <div className="mt-4 grid gap-2 text-sm text-ink-main sm:grid-cols-2 lg:grid-cols-4">
-          <p>
-            <span className="font-semibold text-ink-soft">{t("teacher")}:</span> {record.teacherName}
-          </p>
+          <div>
+            <p><span className="font-semibold text-ink-soft">{t("teacher")}:</span> {record.teacherName}</p>
+            {canEdit && teachers.some((teacher) => teacher.id === record.teacherId) ? (
+              <TeacherNameEditor classId={record.id} teacherId={record.teacherId} teacherName={record.teacherName} locale={locale} />
+            ) : null}
+          </div>
           <p>
             <span className="font-semibold text-ink-soft">{t("schedule")}:</span> {record.schedulePreference} ({tl("kabulTime")})
           </p>

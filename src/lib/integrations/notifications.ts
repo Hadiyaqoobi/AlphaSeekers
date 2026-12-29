@@ -4,6 +4,7 @@ import { NonRetryableError, retryWithBackoff } from "@/lib/retry";
 import { sendTelegram } from "./telegram";
 import { sendWebPush } from "./web-push";
 import nodemailer from "nodemailer";
+import { reserveOrdinaryEmail } from "@/lib/platform/announcement-email-quota";
 
 export type NotificationPrefs = {
   telegram?: boolean;
@@ -178,6 +179,7 @@ async function sendEmail(target: NotificationTarget, content: string, subject?: 
 
   const transporter = getTransporter(settings);
 
+  await reserveOrdinaryEmail();
   const info = await transporter.sendMail({
     from: settings.from,
     to: target.email,
@@ -210,6 +212,7 @@ export async function sendPasswordResetEmail(email: string, resetUrl: string): P
     '<p style="margin:18px 0"><a href="' + resetUrl + '" style="display:inline-block;background:#00E676;color:#04140B;font-weight:700;padding:11px 22px;border-radius:8px;text-decoration:none">Reset your password</a></p>' +
     '<p style="color:#667;font-size:13px">This link expires in 1 hour. If you did not request this, you can safely ignore this email &mdash; your password will not change.</p></div>';
 
+  await reserveOrdinaryEmail();
   await transporter.sendMail({
     from: settings.from,
     to: email,
@@ -229,6 +232,14 @@ export async function sendDirectEmail(to: string, subject: string, text: string)
   if (!settings) {
     throw new NonRetryableError("SMTP_USER or SMTP_PASS missing");
   }
+  await reserveOrdinaryEmail();
+  await getTransporter(settings).sendMail({ from: settings.from, to, subject, text });
+}
+
+/** Bulk caller already reserved a durable quota attempt in its claim transaction. */
+export async function sendReservedAnnouncementEmail(to: string, subject: string, text: string): Promise<void> {
+  const settings = resolveSmtpSettings();
+  if (!settings) throw new NonRetryableError("SMTP_USER or SMTP_PASS missing");
   await getTransporter(settings).sendMail({ from: settings.from, to, subject, text });
 }
 
@@ -274,6 +285,7 @@ export async function sendUrgentTicketEmail(
     `<p style="margin:18px 0"><a href="${ticket.url}" style="display:inline-block;background:#00E676;color:#04140B;font-weight:700;padding:11px 22px;border-radius:8px;text-decoration:none">Open the ticket</a></p></div>`;
 
   const transporter = getTransporter(settings);
+  await reserveOrdinaryEmail(to.length);
   await transporter.sendMail({
     from: settings.from,
     to: to.join(", "),

@@ -132,6 +132,8 @@ model User {
   telegramChatId       String?
   pushSubscription     String?
   notificationPrefs    String? // JSON: { telegram: bool, webPush: bool, email: bool }
+  announcementVerifiedEmail String? // verified Google identity only; never backfill from claimed address
+  announcementRecipients AnnouncementRecipient[]
 
   // Role-filtered lists/counts (teachers, students) and approval-queue filters
   // scan large user tables; index the discriminators.
@@ -1009,4 +1011,79 @@ model AppreciationCertificate {
   issuedById         String
   revokedAt          DateTime?
   revokedReason      String?   @db.VarChar(300)
+}
+
+// Manually awarded monthly library recognition. Do not repurpose class awards.
+model BookReaderCertificate {
+  id                 String    @id @default(cuid())
+  code               String    @unique @db.VarChar(27)
+  layoutVersion      Int
+  recipientFirstName String    @db.VarChar(80)
+  recipientLastName  String    @db.VarChar(80)
+  bookTitle          String    @db.VarChar(180)
+  authorName         String    @db.VarChar(120)
+  readingMonth       String    @db.VarChar(7)
+  awardDate          DateTime  @db.Date
+  issuedAt           DateTime  @default(now())
+  issuedById         String
+  revokedAt          DateTime?
+  revokedReason      String?   @db.VarChar(300)
+}
+
+// One independently maintained, consented reading achievement per calendar month.
+model LibraryCompletedBook {
+  id                 String    @id @default(cuid())
+  readingMonth       String    @unique @db.VarChar(7)
+  bookTitle          String    @db.VarChar(200)
+  completionDate     DateTime  @db.Date
+  guestFirstName     String    @db.VarChar(80)
+  guestLastName      String    @db.VarChar(80)
+  guestProfession    String    @db.VarChar(160)
+  recordingUrl       String?   @db.VarChar(100)
+  photo              Bytes?
+  photoContentType   String?   @db.VarChar(30)
+  publishedAt        DateTime?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  @@index([publishedAt, completionDate(sort: Desc)])
+}
+
+model PublishedAnnouncement {
+  id          String   @id @default(cuid())
+  title       String
+  body        String
+  kind        String
+  link        String?
+  meetingAt   DateTime?
+  createdById String
+  createdAt   DateTime @default(now())
+  publishedAt DateTime?
+  withdrawnAt DateTime?
+  recipients AnnouncementRecipient[]
+  @@index([publishedAt])
+}
+
+model AnnouncementRecipient {
+  id String @id @default(cuid())
+  announcementId String
+  announcement PublishedAnnouncement @relation(fields: [announcementId], references: [id], onDelete: Cascade)
+  userId String?
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+  status String @default("QUEUED")
+  attempts Int @default(0)
+  nextAttemptAt DateTime @default(now())
+  claimedAt DateTime?
+  detail String?
+  updatedAt DateTime @updatedAt
+  @@unique([announcementId, userId])
+  @@index([userId])
+  @@index([status, nextAttemptAt])
+}
+
+model AnnouncementEmailAttempt {
+  id String @id @default(cuid())
+  kind String @default("BULK")
+  createdAt DateTime @default(now())
+  @@index([createdAt])
 }

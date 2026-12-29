@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 
-import { CERTIFICATE_LAYOUT_V2, FONT_STACKS, certificateLayout, type CertificateContent } from "@/lib/certificates/layout";
+import { FONT_STACKS, certificateLayout, usesRevisedCertificateLayout, type CertificateContent } from "@/lib/certificates/layout";
 
 function loadImage(src: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
@@ -57,7 +57,7 @@ export function CertificateActions({ content, qrSvg }: { content: CertificateCon
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const landscape = content.kind === "STUDENT_COMPLETION";
-  const revisedLayout = content.layoutVersion === CERTIFICATE_LAYOUT_V2;
+  const revisedLayout = usesRevisedCertificateLayout(content);
 
   async function download() {
     setBusy(true);

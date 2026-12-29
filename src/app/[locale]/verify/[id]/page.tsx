@@ -3,6 +3,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { AppreciationStatus } from "@/components/certificates/appreciation-status";
+import { normalizeReaderCode } from "@/lib/certificates/reader-verification";
+import { findReaderForVerify } from "@/lib/platform/reader-certificates";
 import { normalizeAppreciationCode } from "@/lib/certificates/appreciation-verification";
 import { findAppreciationForVerify } from "@/lib/platform/appreciation-certificates";
 import { CertificateActions } from "@/components/certificates/certificate-actions";
@@ -37,6 +39,20 @@ export default async function VerifyCertificatePage({
     return <AppreciationStatus model={appreciation} locale={params.locale} />;
   }
 
+  if (normalizeReaderCode(params.id)) {
+    const reader = await findReaderForVerify(params.id);
+    if (!reader) notFound();
+    return <main className="mx-auto max-w-2xl px-4 py-10">
+      <section className="panel p-6 space-y-3">
+        <h1 className="text-2xl font-black">Book Reader of the Month</h1>
+        <p role="status">{reader.revokedAt ? "Certificate revoked" : "Verified AlphaSeekers certificate"}</p>
+        <p>Recipient: {reader.recipientFirstName} {reader.recipientLastName}</p>
+        <p>Reading month: {reader.readingMonth}</p>
+        <p>Award date: {longDate(reader.awardDate.toISOString())}</p>
+        <p>Certificate ID: {reader.code}</p>
+      </section>
+    </main>;
+  }
   const certificate = await findCertificateForVerify(params.id);
   if (!certificate) notFound();
 

@@ -43,6 +43,9 @@ export default async function AdminCertificatesPage({ params }: AdminCertificate
         <Link className="btn-secondary mt-4" href={`/${params.locale}/admin/certificates/appreciation`}>
           {appreciation("title")}
         </Link>
+        <Link className="btn-secondary mt-4" href={`/${params.locale}/admin/certificates/reader`}>
+          {params.locale === "fa" ? "کتاب‌خوان برتر ماه" : "Book Reader of the Month"}
+        </Link>
       </header>
 
       <AllCertificates

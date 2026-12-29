@@ -106,17 +106,23 @@ export async function drainQueue() {
   // ACTIVE after a deploy, OOM or runtime cap; without this it would never retry.
   const reaped = await reapStalled();
 
-  const totals = { processed: 0, succeeded: 0, retried: 0, deadLettered: 0, reaped };
+  const totals = { processed: 0, announcementProcessed: 0, succeeded: 0, retried: 0, deadLettered: 0, reaped };
 
   for (let i = 0; i < 5; i += 1) {
     const result = await drainOnce({ workerId: "cron-worker", batchSize: 25 });
     totals.processed += result.processed;
+    totals.announcementProcessed += result.announcementProcessed ?? 0;
     totals.succeeded += result.succeeded;
     totals.retried += result.retried;
     totals.deadLettered += result.deadLettered;
-    if (result.processed === 0) break;
+    if (result.processed === 0 && (result.announcementProcessed ?? 0) === 0) break;
   }
 
+  // A bounded cron batch is not the whole backlog. Schedule a short web
+  // follow-up when capacity and queued work remain; disabled/held sends do not
+  // trigger a retry loop. Durable ledger + next hourly tick cover restarts.
+  const wake = await (await import("@/lib/platform/announcements")).nextAnnouncementWakeMs();
+  if (wake !== null) (await import("@/lib/jobs/background-drain")).scheduleBackgroundDrain(wake);
   return totals;
 }
 
