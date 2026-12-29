@@ -23,7 +23,7 @@ function finish(locale: string, result: string, changed = false): never {
     revalidatePath("/en/library");
     revalidatePath("/fa/library");
   }
-  return redirect(`${page(locale)}?communityResult=${result}#library-community`);
+  return redirect(`${page(locale)}?communityResult=${result}#${result.startsWith("invite") || result === "invalidInvite" ? "library-book-club" : "library-community"}`);
 }
 
 export async function publishLibraryGuest(locale: string, data: FormData) {

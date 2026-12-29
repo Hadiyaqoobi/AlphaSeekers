@@ -1,14 +1,19 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { readFileSync } from "node:fs";
+import { renderToStaticMarkup } from "react-dom/server";
 import en from "../messages/en.json";
 import fa from "../messages/fa.json";
 
 const mocks = vi.hoisted(() => ({
-  session: vi.fn(), access: vi.fn(), find: vi.fn(), guests: vi.fn(), create: vi.fn(),
+  session: vi.fn(), member: vi.fn(), access: vi.fn(), find: vi.fn(), guests: vi.fn(), create: vi.fn(),
   withdraw: vi.fn(), upsert: vi.fn(), remove: vi.fn(), revalidate: vi.fn(),
 }));
 
 vi.mock("server-only", () => ({}));
+vi.mock("next-intl/server", () => ({ getTranslations: async ({ locale }: { locale: string }) =>
+  (key: string) => (locale === "fa" ? fa : en).library.community[key as keyof typeof en.library.community],
+}));
 vi.mock("@/lib/security/session", () => ({ getSessionUser: mocks.session }));
 vi.mock("@/lib/security/permissions", async (importOriginal) => ({
   ...await importOriginal<typeof import("@/lib/security/permissions")>(),
@@ -18,11 +23,13 @@ vi.mock("next/navigation", () => ({ redirect: (path: string) => { throw new Erro
 vi.mock("next/cache", () => ({ revalidatePath: mocks.revalidate }));
 vi.mock("@/lib/prisma", () => ({
   prisma: {
+    user: { findFirst: mocks.member },
     libraryPrivateInvite: { findUnique: mocks.find, upsert: mocks.upsert, deleteMany: mocks.remove },
     libraryGuest: { findMany: mocks.guests, create: mocks.create, updateMany: mocks.withdraw },
   },
 }));
 
+import { LibraryBookClub } from "@/components/library-book-club";
 import { publishLibraryGuest, updateLibraryInvite, withdrawLibraryGuest } from "@/app/[locale]/library/community-actions";
 import { GET } from "@/app/api/library/whatsapp/route";
 import { canManageLibraryCommunity } from "@/lib/platform/library-community-access";
@@ -50,6 +57,7 @@ beforeEach(() => {
   vi.resetAllMocks();
   resetPublicCacheForTests();
   mocks.session.mockResolvedValue(null);
+  mocks.member.mockResolvedValue({ id: "student-fixture" });
   mocks.access.mockResolvedValue(account(["library.view", "library.edit"]));
 });
 
@@ -133,6 +141,30 @@ describe("Library private invite and public guest reads", () => {
     expect(response.headers.get("location")).toBeNull();
     expect(response.headers.get("cache-control")).toBe("private, no-store");
     expect(mocks.find).not.toHaveBeenCalled();
+    expect(mocks.member).not.toHaveBeenCalled();
+  });
+
+  it("denies a stale session for a deleted, pending, or deactivated account", async () => {
+    mocks.session.mockResolvedValue({ id: "student-fixture" });
+    mocks.member.mockResolvedValue(null);
+    expect(await hasLibraryInvite()).toBe(false);
+    const response = await GET();
+    expect(response.status).toBe(401);
+    expect(response.headers.get("location")).toBeNull();
+    expect(mocks.member).toHaveBeenCalledWith({
+      where: { id: "student-fixture", deactivatedAt: null, mustChangePassword: false,
+        OR: [{ role: "ADMIN" }, { approvedAt: { not: null } }] },
+      select: { id: true },
+    });
+    expect(mocks.find).not.toHaveBeenCalled();
+  });
+
+  it("denies the invite if the member check fails", async () => {
+    mocks.session.mockResolvedValue({ id: "student-fixture" });
+    mocks.member.mockRejectedValue(new Error("Synthetic account lookup outage"));
+    expect(await hasLibraryInvite()).toBe(false);
+    expect((await GET()).status).toBe(401);
+    expect(mocks.find).not.toHaveBeenCalled();
   });
 
   it("only requests an ID when a signed-in Library page measures presence", async () => {
@@ -177,5 +209,25 @@ describe("Library private invite and public guest reads", () => {
       select: { id: true, firstName: true, lastName: true, bookTitle: true },
     });
     expect(mocks.find).not.toHaveBeenCalled();
+  });
+});
+
+describe("Book club footer", () => {
+  it("has one dedicated footer below Library content, not in the guest management section", () => {
+    const page = readFileSync("src/app/[locale]/library/page.tsx", "utf8");
+    const community = readFileSync("src/components/library-community.tsx", "utf8");
+    expect(page.indexOf("<LibraryBookClub locale=")).toBeGreaterThan(page.lastIndexOf("<LibraryComingSoon"));
+    expect(page.indexOf("<LibraryBookClub locale=")).toBeGreaterThan(page.indexOf("<LibraryCommunity"));
+    expect(community).not.toContain("/api/library/whatsapp");
+    expect(community).not.toContain("updateLibraryInvite");
+  });
+
+  it.each(["en", "fa"])("does not render a guest invitation and uses only the protected route for members (%s)", async (locale) => {
+    expect(await LibraryBookClub({ locale, hasInvite: false, canManage: false })).toBeNull();
+    const html = renderToStaticMarkup(await LibraryBookClub({ locale, hasInvite: true, canManage: false }) as React.ReactElement);
+    expect(html).toContain((locale === "fa" ? fa : en).library.community.join);
+    expect(html).toContain('href="/api/library/whatsapp"');
+    expect(html).not.toContain("chat.whatsapp.com");
+    expect(html).not.toContain('name="invite"');
   });
 });
