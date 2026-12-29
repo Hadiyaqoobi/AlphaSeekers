@@ -6,10 +6,26 @@ import { getSessionUser } from "@/lib/security/session";
 
 export const LIBRARY_INVITE_ID = "library-whatsapp";
 
+// Recheck the database on every request; session claims may be stale after
+// an account is deactivated, deleted, or loses approval.
+async function eligibleMember() {
+  const user = await getSessionUser();
+  if (!user) return false;
+  try {
+    return Boolean(await prisma.user.findFirst({
+      where: { id: user.id, deactivatedAt: null, mustChangePassword: false,
+        OR: [{ role: "ADMIN" }, { approvedAt: { not: null } }] },
+      select: { id: true },
+    }));
+  } catch {
+    return false;
+  }
+}
+
 // No URL is read or serialized for the ordinary Library page, even signed in.
 // It only needs to know whether or not to offer the authenticated redirect.
 export async function hasLibraryInvite() {
-  if (!(await getSessionUser())) return false;
+  if (!(await eligibleMember())) return false;
   try {
     return Boolean(await prisma.libraryPrivateInvite.findUnique({
       where: { id: LIBRARY_INVITE_ID }, select: { id: true },
@@ -20,7 +36,7 @@ export async function hasLibraryInvite() {
 }
 
 export async function resolveLibraryInvite() {
-  if (!(await getSessionUser())) return { signedIn: false, url: null };
+  if (!(await eligibleMember())) return { signedIn: false, url: null };
 
   try {
     const invite = await prisma.libraryPrivateInvite.findUnique({

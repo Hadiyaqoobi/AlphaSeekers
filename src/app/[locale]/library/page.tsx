@@ -6,6 +6,7 @@ import { DataCostBadge } from "@/components/data-cost-badge";
 import { LibraryForm } from "@/components/forms/library-form";
 import { LibraryCompletedBooks } from "@/components/library-completed-books";
 import { getManagedCompletedBooks, getPublishedCompletedBooks } from "@/lib/platform/library-completed-books";
+import { LibraryBookClub } from "@/components/library-book-club";
 import { LibraryCommunity } from "@/components/library-community";
 import { SaveOfflineButton } from "@/components/save-offline-button";
 import { canDelegateLibrary, getLibraryManagementAccess } from "@/lib/platform/library-delegation-access";
@@ -215,11 +216,11 @@ export default async function LibraryPage({ params, searchParams }: LibraryPageP
       <LibraryCommunity
         locale={locale}
         guests={guests}
-        hasInvite={hasInvite}
         canManage={canManage}
         result={typeof searchParams.communityResult === "string" ? searchParams.communityResult : undefined}
       />
       {items.length === 0 ? <LibraryComingSoon /> : null}
+      <LibraryBookClub locale={locale} hasInvite={hasInvite} canManage={canManage} result={typeof searchParams.communityResult === "string" ? searchParams.communityResult : undefined} />
     </section>
   );
 }
