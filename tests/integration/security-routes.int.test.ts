@@ -19,6 +19,8 @@ import type { SessionUser } from "@/lib/security/session";
 
 const state = vi.hoisted(() => ({ user: null as SessionUser | null }));
 
+vi.mock("server-only", () => ({}));
+
 vi.mock("@/lib/security/session", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/security/session")>();
   return { ...actual, getSessionUser: vi.fn(async () => state.user) };
