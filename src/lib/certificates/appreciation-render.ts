@@ -1,4 +1,4 @@
-import { APPRECIATION_API, APPRECIATION_LAYOUT_V1, type AppreciationPrintContent } from "./appreciation-types";
+import { APPRECIATION_API, APPRECIATION_LAYOUT_V1, APPRECIATION_LAYOUT_V2, type AppreciationPrintContent } from "./appreciation-types";
 
 export const APPRECIATION_CANVAS = { width: 2000, height: 1414, qrCenter: 1015, qrTop: 973, qrBox: 184 } as const;
 const COLOR = "#25215c";
@@ -50,7 +50,7 @@ export async function paintAppreciation(
   input: DraftArt | AppreciationPrintContent,
   draftMark: string,
 ) {
-  if ("code" in input && input.layoutVersion !== APPRECIATION_LAYOUT_V1) throw new Error("Unsupported Appreciation artwork");
+  if ("code" in input && ![APPRECIATION_LAYOUT_V1,APPRECIATION_LAYOUT_V2].includes(input.layoutVersion)) throw new Error("Unsupported Appreciation artwork");
   const { width, height, qrCenter, qrTop, qrBox } = APPRECIATION_CANVAS;
   canvas.width = width;
   canvas.height = height;
@@ -63,7 +63,32 @@ export async function paintAppreciation(
     document.fonts.load(`90px ${SIGNATURE_FONT}`, `${input.recipientFirstName} ${input.recipientLastName}`),
   ]);
   if (background.naturalWidth !== width || background.naturalHeight !== height) throw new Error("Unexpected artwork size");
-  ctx.drawImage(background, 0, 0);
+  drawAppreciationBackground(ctx, background, input);
+  drawAppreciationContent(ctx, input, draftMark);
+}
+
+/** Move the logo for the new issue layout only. The immutable approved source
+ * is drawn at 1:1; the verified logo crop is copied left by 70 pixels without
+ * resampling. All pixels outside the original/destination crop stay unchanged. */
+export function drawAppreciationBackground(ctx: Pick<CanvasRenderingContext2D, "drawImage"|"fillStyle"|"fillRect">, art: CanvasImageSource, input: DraftArt | AppreciationPrintContent) {
+  ctx.drawImage(art, 0, 0);
+  if (!("code" in input) || input.layoutVersion === APPRECIATION_LAYOUT_V2) {
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(1560,165,270,245);
+    ctx.drawImage(art,1560,165,270,245,1490,165,270,245);
+  }
+}
+
+export function drawAppreciationContent(ctx: Pick<CanvasRenderingContext2D, "fillStyle"|"textAlign"|"textBaseline"|"font"|"direction"|"measureText"|"fillText"|"fillRect">, input: DraftArt | AppreciationPrintContent, draftMark: string) {
+  const { qrCenter, qrTop, qrBox } = APPRECIATION_CANVAS;
+  const modern = !("code" in input) || input.layoutVersion === APPRECIATION_LAYOUT_V2;
+  if (modern) {
+    // Verified blank asset has a two-pixel gold line at y705–706 on pure white.
+    // Only the new layout moves it; existing v1 artwork is untouched.
+    ctx.fillStyle = "#ffffff"; ctx.fillRect(350,704,1300,4);
+    ctx.fillStyle = "#edce7b"; ctx.fillRect(353,650,1294,1);
+    ctx.fillStyle = "#e9c156"; ctx.fillRect(353,651,1294,1);
+  }
   ctx.fillStyle = COLOR;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
@@ -79,7 +104,7 @@ export async function paintAppreciation(
     ctx.fillText(value, x, y);
   };
   const recipient = `${input.recipientFirstName} ${input.recipientLastName}`;
-  line(recipient, 103, 1000, 596, 1370, direction(recipient) === "rtl" ? FONT : SIGNATURE_FONT);
+  line(recipient, 103, 1000, modern ? 565 : 596, 1370, direction(recipient) === "rtl" ? FONT : SIGNATURE_FONT);
 
   let fit = false;
   for (let size = 42; size >= 21; size -= 1) {
@@ -87,15 +112,15 @@ export async function paintAppreciation(
     const lines = appreciationLineBreaks(input.reason, (value) => ctx.measureText(value).width <= 1380);
     const step = Math.ceil(size * 1.22);
     if (lines.length * step > 199) continue;
-    const y = 820 - ((lines.length - 1) * step) / 2;
+    const y = (modern ? 779 : 820) - ((lines.length - 1) * step) / 2;
     for (const [i, value] of lines.entries()) line(value, size, 1000, y + i * step, 1380);
     fit = true;
     break;
   }
   if (!fit) throw new Error("Reason does not fit this certificate. Shorten the wording or use fewer paragraphs.");
 
-  line(`Award date: ${input.awardDate}`, 31, input.instructorName ? 649 : 1015, 947, 590);
-  if (input.instructorName) line(`Instructor: ${input.instructorName}`, 31, 1350, 947, 660);
+  line(`Award date: ${input.awardDate}`, 31, input.instructorName ? 649 : 1015, modern ? 927 : 947, 590);
+  if (input.instructorName) line(`Instructor: ${input.instructorName}`, 31, 1350, modern ? 927 : 947, 660);
 
   if ("code" in input) {
     const size = input.qr.length;

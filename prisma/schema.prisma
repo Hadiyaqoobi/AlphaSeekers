@@ -134,6 +134,7 @@ model User {
   notificationPrefs    String? // JSON: { telegram: bool, webPush: bool, email: bool }
   announcementVerifiedEmail String? // verified Google identity only; never backfill from claimed address
   announcementRecipients AnnouncementRecipient[]
+  libraryManagerGrant LibraryManagerGrant?
 
   // Role-filtered lists/counts (teachers, students) and approval-queue filters
   // scan large user tables; index the discriminators.
@@ -997,6 +998,9 @@ model LibraryPrivateInvite {
 // Standalone awards, deliberately not part of the class-based Certificate kind
 // enum or its legacy rendering, notifications and recipient deduplication.
 model AppreciationCertificate {
+  // Private transactional delivery, never exposed on public verification.
+  recipientEmail     String?   @db.VarChar(254)
+  emailDeliveryState String?   @db.VarChar(16)
   id                 String    @id @default(cuid())
   // A separate AS-APP- namespace keeps these codes disjoint from class awards.
   code               String    @unique @db.VarChar(26)
@@ -1015,6 +1019,9 @@ model AppreciationCertificate {
 
 // Manually awarded monthly library recognition. Do not repurpose class awards.
 model BookReaderCertificate {
+  // Private transactional delivery, never exposed on public verification.
+  recipientEmail     String?   @db.VarChar(254)
+  emailDeliveryState String?   @db.VarChar(16)
   id                 String    @id @default(cuid())
   code               String    @unique @db.VarChar(27)
   layoutVersion      Int
@@ -1086,4 +1093,39 @@ model AnnouncementEmailAttempt {
   kind String @default("BULK")
   createdAt DateTime @default(now())
   @@index([createdAt])
+}
+
+
+// Separate Library-only capability. Does not modify the recipient's auth role,
+// general permission set, or unrelated employee-managed privileges.
+model LibraryManagerGrant {
+  userId      String   @id
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  grantedById String
+  grantedAt   DateTime @default(now())
+}
+
+// Public team profiles are independent of login identities. The singleton
+// initialization marker prevents deleted legacy profiles from coming back.
+model TeamRosterState {
+  id          String @id
+  initialized Boolean @default(false)
+}
+
+model TeamRosterMember {
+  id              String   @id @default(cuid())
+  name            String   @db.VarChar(120)
+  nameDari        String   @db.VarChar(120)
+  role            String   @db.VarChar(160)
+  roleDari        String   @db.VarChar(160)
+  bio             String   @db.Text
+  bioDari         String   @db.Text
+  legacyPhotoPath String?  @db.VarChar(240)
+  photo           Bytes?
+  order           Int
+  version         Int      @default(0)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@index([order, id])
 }

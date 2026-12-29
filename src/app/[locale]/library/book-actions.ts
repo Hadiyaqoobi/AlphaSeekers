@@ -1,7 +1,7 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { canManageLibraryCommunity } from "@/lib/platform/library-community-access";
+import { getLibraryManagementAccess } from "@/lib/platform/library-delegation-access";
 import { completedBookInput, MAX_BOOK_PHOTO_BYTES } from "@/lib/platform/library-book-fields";
 import { sanitiseBookPhoto } from "@/lib/platform/library-book-photo";
 import { prisma } from "@/lib/prisma";
@@ -12,7 +12,7 @@ const idPattern = /^[A-Za-z0-9_-]{1,64}$/;
 async function guard(locale: string) {
   const access = await getAccessControl();
   if (!access) redirect(`/${locale === "fa" ? "fa" : "en"}/login`);
-  if (!canManageLibraryCommunity(access)) redirect(page(locale));
+  if (!(await getLibraryManagementAccess())) redirect(page(locale));
 }
 function finish(locale: string, result: string, changed = false): never {
   if (changed) {

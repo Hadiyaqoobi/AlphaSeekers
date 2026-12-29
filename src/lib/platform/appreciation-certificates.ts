@@ -4,7 +4,7 @@ import { Prisma } from "@prisma/client";
 import QRCode from "qrcode";
 
 import type { ValidatedAppreciationDraft } from "@/lib/certificates/appreciation-fields";
-import { APPRECIATION_LAYOUT_V1, type AppreciationPrintContent } from "@/lib/certificates/appreciation-types";
+import { APPRECIATION_LAYOUT_V2, type AppreciationPrintContent } from "@/lib/certificates/appreciation-types";
 import {
   APPRECIATION_VERIFY_SELECT,
   generateAppreciationCode,
@@ -20,6 +20,7 @@ const printSelect = {
   layoutVersion: true,
   reason: true,
   instructorName: true,
+  recipientEmail: true, emailDeliveryState: true,
 } as const;
 
 function printContent(row: Prisma.AppreciationCertificateGetPayload<{ select: typeof printSelect }>): AppreciationPrintContent {
@@ -39,10 +40,10 @@ export async function issueAppreciation(draft: ValidatedAppreciationDraft, actor
     if (!row) return null;
     if (row.revokedAt ||
         row.recipientFirstName !== draft.recipientFirstName || row.recipientLastName !== draft.recipientLastName ||
-        row.reason !== draft.reason || row.instructorName !== draft.instructorName || row.awardDate.getTime() !== draft.awardDate.getTime()) {
+        row.recipientEmail !== draft.recipientEmail || row.reason !== draft.reason || row.instructorName !== draft.instructorName || row.awardDate.getTime() !== draft.awardDate.getTime()) {
       return { kind: "conflict" } as const;
     }
-    return { kind: "replayed", code: row.code } as const;
+    return { kind: "replayed", code: row.code, emailDeliveryState: row.emailDeliveryState } as const;
   };
   const prior = await existing();
   if (prior) return prior;
@@ -50,7 +51,7 @@ export async function issueAppreciation(draft: ValidatedAppreciationDraft, actor
     const code = generateAppreciationCode();
     try {
       await prisma.appreciationCertificate.create({
-        data: { ...draft, id, code, layoutVersion: APPRECIATION_LAYOUT_V1, issuedById: actorId },
+        data: { ...draft, id, code, layoutVersion: APPRECIATION_LAYOUT_V2, issuedById: actorId, emailDeliveryState: draft.recipientEmail ? "CLAIMED" : null },
         select: { id: true },
       });
       return { kind: "issued", code } as const;

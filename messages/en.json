@@ -921,6 +921,28 @@
     "openOpportunity": "Open opportunity"
   },
   "library": {
+    "delegation": {
+      "title": "Delegate Library management",
+      "scope": "Give an existing approved account Library-only management. This does not change the account role or grant admin access, certificates, announcements, Team management, or permission to delegate to others. Revoke the assignment at any time.",
+      "email": "Account email",
+      "confirmEmail": "Confirm exact account email",
+      "confirmation": "I have verified that this is the intended account and authorize this Library-only access change.",
+      "grant": "Grant Library access",
+      "revoke": "Revoke Library access",
+      "currentManagers": "Delegated Library managers",
+      "none": "No delegated Library managers.",
+      "active": "Active",
+      "inactive": "Inactive (account not eligible)",
+      "result": {
+        "granted": "Library-only access granted.",
+        "revoked": "Delegated Library access revoked.",
+        "unchanged": "No change was needed.",
+        "forbidden": "You do not have permission to delegate Library access.",
+        "ineligible": "The exact account was not found or is not eligible.",
+        "invalid": "Confirm the account email and access change.",
+        "failed": "No change was saved. Try again."
+      }
+    },
     "completedBooks": {
       "title": "Completed books",
       "description": "A permanent record of our monthly reading and guest discussions.",
@@ -2003,6 +2025,10 @@
     }
   },
   "appreciation": {
+    "recipientEmail": "Recipient email (optional)",
+    "emailHint": "If you enter an email, the issued certificate will be emailed automatically. Leave blank to issue without sending.",
+    "emailSent": "Certificate email sent.",
+    "emailNotConfirmed": "Email delivery is not confirmed. Download the certificate for manual delivery; do not issue a duplicate.",
     "title": "Certificate of Appreciation",
     "subtitle": "Recognize someone’s contribution without assigning a class.",
     "back": "All certificates",

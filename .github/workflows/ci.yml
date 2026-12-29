@@ -33,6 +33,8 @@ jobs:
       ALPHASEEKERS_MODE: demo
       RUN_DB_TESTS: "1"
       ALLOW_SYNTHETIC_ANNOUNCEMENT_TESTS: "1"
+      # This job uses an isolated service container and synthetic fixtures only.
+      ALLOW_SYNTHETIC_TEAM_TESTS: "1"
 
     steps:
       - uses: actions/checkout@v4

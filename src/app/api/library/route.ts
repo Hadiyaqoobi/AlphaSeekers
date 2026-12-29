@@ -3,7 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { normaliseHttpUrl } from "@/lib/security/safe-url";
 
 import { createLibraryResource, listLibraryResources } from "@/lib/platform/store";
-import { guardPermission } from "@/lib/security/api-guard";
+import { getLibraryManagementAccess } from "@/lib/platform/library-delegation-access";
 import { withCors, corsPreflight } from "@/lib/security/cors";
 import { getSessionUser, isApproved, pendingApproval, unauthorized } from "@/lib/security/session";
 
@@ -27,8 +27,8 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
-  const g = await guardPermission("library.edit");
-  if (!g.ok) return g.response;
+  if (!(await getSessionUser())) return unauthorized();
+  if (!(await getLibraryManagementAccess())) return NextResponse.json({ message: "Forbidden" }, { status: 403 });
 
   const body = (await request.json()) as {
     title?: string;

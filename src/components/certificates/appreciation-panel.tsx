@@ -82,7 +82,7 @@ export function AppreciationPanel({ certificates, canEdit, artworkReady, locale 
       });
       if (response.status === 409) { setNotice(t("retryConflict")); return; }
       if (!response.ok) throw new Error("Issue failed");
-      const { code } = await response.json() as { code: string };
+      const { code, emailDeliveryState } = await response.json() as { code: string; emailDeliveryState?: string | null };
       const data = await fetchPrint(code);
       setRows((previous) => previous.some((row) => row.code === code) ? previous : [{
         kind: "APPRECIATION", code, recipientName: `${data.recipientFirstName} ${data.recipientLastName}`, awardDate: data.awardDate, revokedAt: null,
@@ -90,7 +90,7 @@ export function AppreciationPanel({ certificates, canEdit, artworkReady, locale 
       setConfirmed(false);
       setPreviewed(false);
       setImage({ src: await createImage(data), code });
-      setNotice(t("issued"));
+      setNotice(t("issued") + (emailDeliveryState === "SENT" ? " " + t("emailSent") : emailDeliveryState ? " " + t("emailNotConfirmed") : ""));
     });
   }
 
@@ -179,6 +179,12 @@ export function AppreciationPanel({ certificates, canEdit, artworkReady, locale 
               <span className="text-sm font-semibold text-ink-main">{t("reason")}</span>
               <textarea className="field min-h-24 w-full" dir="auto" name="reason" maxLength={APPRECIATION_FIELDS_LIMITS.reason}
                 value={draft.reason} onChange={(event) => field("reason", event.target.value)} />
+            </label>
+            <label className="min-w-0 space-y-1 sm:col-span-2">
+              <span className="text-sm font-semibold text-ink-main">{t("recipientEmail")}</span>
+              <input className="field w-full" name="recipientEmail" type="email" dir="ltr" maxLength={254} autoComplete="off"
+                value={draft.recipientEmail} onChange={(event) => field("recipientEmail", event.target.value)} />
+              <span className="block text-sm text-ink-soft">{t("emailHint")}</span>
             </label>
             <p className="text-sm text-ink-soft sm:col-span-2">{t("privacy")}</p>
             <div className="flex flex-wrap gap-2 sm:col-span-2">

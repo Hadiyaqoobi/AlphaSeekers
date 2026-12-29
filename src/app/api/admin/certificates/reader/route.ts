@@ -4,6 +4,8 @@ import { appreciationJson, guardAppreciationAdmin, isAppreciationJson } from "@/
 import { readerDraft } from "@/lib/certificates/reader-fields";
 import { readerArtworkReady } from "@/lib/certificates/reader-artwork";
 import { issueReader } from "@/lib/platform/reader-certificates";
+import { emailStandaloneCertificate } from "@/lib/platform/standalone-certificate-email";
+
 const submission = z.strictObject({ confirmed: z.literal(true), submissionId: z.uuid(), draft: readerDraft });
 export async function POST(request: NextRequest) {
   const guard = await guardAppreciationAdmin();
@@ -15,5 +17,7 @@ export async function POST(request: NextRequest) {
   const result = await issueReader(input.data.draft, guard.access.userId, input.data.submissionId);
   if (result.kind === "unavailable") return appreciationJson({ message: "Book Reader artwork unavailable" }, 503);
   if (result.kind === "conflict") return appreciationJson({ message: "Request already used for a different or cancelled award" }, 409);
-  return appreciationJson({ code: result.code, replayed: result.kind === "replayed" }, result.kind === "issued" ? 201 : 200);
+  const emailDeliveryState = result.kind === "replayed" ? result.emailDeliveryState :
+    input.data.draft.recipientEmail ? await emailStandaloneCertificate("reader",result.code).catch(() => "UNCONFIRMED") : null;
+  return appreciationJson({ code: result.code, replayed: result.kind === "replayed", emailDeliveryState }, result.kind === "issued" ? 201 : 200);
 }

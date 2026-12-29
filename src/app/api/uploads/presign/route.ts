@@ -4,6 +4,7 @@ import { z } from "zod";
 
 import { createPresignedUploadUrl, isR2Configured } from "@/lib/integrations/r2";
 import { prisma } from "@/lib/prisma";
+import { getLibraryManagementAccess } from "@/lib/platform/library-delegation-access";
 import { can, getAccessControl } from "@/lib/security/permissions";
 import { getSessionUser } from "@/lib/security/session";
 
@@ -96,8 +97,7 @@ export async function POST(request: NextRequest) {
             }
         }
     } else if (purpose === "library") {
-        const access = user.role === "ADMIN" ? await getAccessControl() : null;
-        if (!can(access, "library.edit")) {
+        if (!(await getLibraryManagementAccess())) {
             return NextResponse.json({ message: "Unauthorized" }, { status: 403 });
         }
     } else if (purpose === "posts") {

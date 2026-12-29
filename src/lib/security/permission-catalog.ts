@@ -24,8 +24,9 @@ export const PERMISSION_MODULES = {
   },
   library: {
     label: "Library",
-    actions: ["view", "edit"],
+    actions: ["view", "edit", "delegate"],
   },
+  team: { label: "Team page", actions: ["manage"] },
   announcements: { label: "Announcements & Meetings", actions: ["publish"] },
   opportunities: {
     label: "Opportunities & Webinars",
@@ -102,8 +103,8 @@ export function permissionsForLevel(level: AccessLevel): string[] {
     case "SUPER_ADMIN":
       return [...ALL_PERMISSIONS];
     case "ADMIN":
-      // Everything except the super-only system.employees capability.
-      return ALL_PERMISSIONS.filter((p) => p !== "system.employees");
+      // Explicit delegation and Team page management are never default ADMIN privileges.
+      return ALL_PERMISSIONS.filter((p) => !["system.employees", "library.delegate", "team.manage"].includes(p));
     case "CONTENT_MANAGER":
       return [
         "content.view",
