@@ -23,7 +23,7 @@ const validDraft = {
 describe("Standalone Appreciation print inputs", () => {
   it("starts with blank inputs, no sample reason and no issue code", () => {
     expect(BLANK_APPRECIATION_DRAFT).toEqual({
-      recipientFirstName: "", recipientLastName: "", reason: "", awardDate: "", instructorName: "",
+      recipientEmail: "", recipientFirstName: "", recipientLastName: "", reason: "", awardDate: "", instructorName: "",
     });
     expect(appreciationDraft.safeParse(BLANK_APPRECIATION_DRAFT).success).toBe(false);
     expect(appreciationDraft.safeParse({ ...validDraft, code: "ignored" }).success).toBe(false);

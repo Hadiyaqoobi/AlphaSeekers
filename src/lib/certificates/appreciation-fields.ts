@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { recipientEmailField } from "./recipient-email";
 
 export const APPRECIATION_FIELDS_LIMITS = {
   namePart: 80,
@@ -8,7 +9,7 @@ export const APPRECIATION_FIELDS_LIMITS = {
 
 // No sample recipient, date, teacher, or stock reason belongs in a blank draft.
 export const BLANK_APPRECIATION_DRAFT = Object.freeze({
-  recipientFirstName: "",
+  recipientEmail: "", recipientFirstName: "",
   recipientLastName: "",
   reason: "",
   awardDate: "",
@@ -30,6 +31,7 @@ export function parseAppreciationAwardDate(value: string): Date | null {
 /** Text is never generated or silently truncated. Trim external whitespace and
  * normalize form line endings, but preserve the staff member's own wording. */
 export const appreciationDraft = z.strictObject({
+  recipientEmail: recipientEmailField,
   recipientFirstName: singleLine(APPRECIATION_FIELDS_LIMITS.namePart),
   recipientLastName: singleLine(APPRECIATION_FIELDS_LIMITS.namePart),
   reason: z.string()

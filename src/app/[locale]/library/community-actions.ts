@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
-import { canManageLibraryCommunity } from "@/lib/platform/library-community-access";
+import { getLibraryManagementAccess } from "@/lib/platform/library-delegation-access";
 import { libraryGuestInput, normaliseLibraryWhatsappInvite } from "@/lib/platform/library-community-fields";
 import { LIBRARY_INVITE_ID } from "@/lib/platform/library-private-invite";
 import { prisma } from "@/lib/prisma";
@@ -15,7 +15,7 @@ async function guard(locale: string) {
   const language = locale === "fa" ? "fa" : "en";
   const access = await getAccessControl();
   if (!access) redirect(`/${language}/login`);
-  if (!canManageLibraryCommunity(access)) redirect(page(locale));
+  if (!(await getLibraryManagementAccess())) redirect(page(locale));
 }
 
 function finish(locale: string, result: string, changed = false): never {

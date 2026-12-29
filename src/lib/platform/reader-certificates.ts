@@ -18,10 +18,10 @@ export async function issueReader(draft: ValidatedReaderDraft, actorId: string, 
     const current = await prisma.bookReaderCertificate.findUnique({ where: { id } });
     if (!current) return null;
     if (current.revokedAt || current.recipientFirstName !== draft.recipientFirstName ||
-        current.recipientLastName !== draft.recipientLastName || current.bookTitle !== draft.bookTitle ||
+        current.recipientLastName !== draft.recipientLastName || current.recipientEmail !== draft.recipientEmail || current.bookTitle !== draft.bookTitle ||
         current.authorName !== draft.authorName || current.readingMonth !== draft.readingMonth ||
         current.awardDate.getTime() !== draft.awardDate.getTime()) return { kind: "conflict" } as const;
-    return { kind: "replayed", code: current.code } as const;
+    return { kind: "replayed", code: current.code, emailDeliveryState: current.emailDeliveryState } as const;
   };
   const existing = await readExisting();
   if (existing) return existing;
@@ -30,7 +30,7 @@ export async function issueReader(draft: ValidatedReaderDraft, actorId: string, 
     try {
       await prisma.$transaction(async tx => {
         await tx.bookReaderCertificate.create({
-          data: { id, code, ...draft, layoutVersion: BOOK_READER_LAYOUT_V1, issuedById: actorId },
+          data: { id, code, ...draft, layoutVersion: BOOK_READER_LAYOUT_V1, issuedById: actorId, emailDeliveryState: draft.recipientEmail ? "CLAIMED" : null },
         });
         await tx.auditLog.create({ data: {
           actorId, action: "certificate.issue", targetType: "BookReaderCertificate", targetId: code,

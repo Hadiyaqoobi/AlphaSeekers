@@ -1,4 +1,8 @@
 const en = {
+  "recipientEmail": "Recipient email (optional)",
+  "emailHint": "If you enter an email, the issued certificate will be emailed automatically. Leave blank to issue without sending.",
+  "emailSent": "Certificate email sent.",
+  "emailNotConfirmed": "Email delivery is not confirmed. Download the certificate for manual delivery; do not issue a duplicate.",
   "title": "Book Reader of the Month",
   "subtitle": "Recognize a reader for a completed book during a specific month.",
   "back": "All certificates",
@@ -44,6 +48,10 @@ const en = {
   "readingMonth": "Reading month"
 } as const;
 const fa = {
+  "recipientEmail": "ایمیل دریافت‌کننده (اختیاری)",
+  "emailHint": "اگر ایمیل را وارد کنید، پس از صدور تصدیق‌نامه به‌طور خودکار ارسال می‌شود. برای صدور بدون ایمیل، خالی بگذارید.",
+  "emailSent": "تصدیق‌نامه از طریق ایمیل ارسال شد.",
+  "emailNotConfirmed": "ارسال ایمیل تأیید نشده است. تصدیق‌نامه را برای ارسال دستی دانلود کنید؛ دوباره صادر نکنید.",
   "title": "کتاب‌خوان برتر ماه",
   "subtitle": "تقدیر از کتاب‌خوان برای کتابی که در یک ماه مشخص خوانده است.",
   "back": "همهٔ تصدیق‌نامه‌ها",

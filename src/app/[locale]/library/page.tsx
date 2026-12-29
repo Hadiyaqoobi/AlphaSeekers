@@ -8,7 +8,8 @@ import { LibraryCompletedBooks } from "@/components/library-completed-books";
 import { getManagedCompletedBooks, getPublishedCompletedBooks } from "@/lib/platform/library-completed-books";
 import { LibraryCommunity } from "@/components/library-community";
 import { SaveOfflineButton } from "@/components/save-offline-button";
-import { canManageLibraryCommunity } from "@/lib/platform/library-community-access";
+import { canDelegateLibrary, getLibraryManagementAccess } from "@/lib/platform/library-delegation-access";
+import { LibraryDelegation } from "@/components/library-delegation";
 import { getPublishedLibraryGuests } from "@/lib/platform/library-guests";
 import { hasLibraryInvite } from "@/lib/platform/library-private-invite";
 import { getPublicLibrary } from "@/lib/platform/public-data";
@@ -19,7 +20,7 @@ export const dynamic = "force-dynamic";
 
 type LibraryPageProps = {
   params: { locale: string };
-  searchParams: { q?: string; communityResult?: string; bookResult?: string };
+  searchParams: { q?: string; communityResult?: string; bookResult?: string; delegationResult?: string };
 };
 
 export default async function LibraryPage({ params, searchParams }: LibraryPageProps) {
@@ -32,10 +33,11 @@ export default async function LibraryPage({ params, searchParams }: LibraryPageP
     getPublicLibrary(query),
     getPublishedLibraryGuests(),
     user ? hasLibraryInvite() : false,
-    user?.role === "ADMIN" ? getAccessControl() : null,
+    user ? getAccessControl() : null,
     getPublishedCompletedBooks(),
   ]);
-  const canManage = canManageLibraryCommunity(access);
+  const canManage = Boolean(user && await getLibraryManagementAccess());
+  const canDelegate = canDelegateLibrary(access);
   const managedBooks = canManage ? await getManagedCompletedBooks() : null;
 
   // Keep the existing placeholder, but do not let a lack of resources hide
@@ -110,7 +112,7 @@ export default async function LibraryPage({ params, searchParams }: LibraryPageP
       ) : null}
 
       {/* Admin Form */}
-      {user?.role === "ADMIN" ? (
+      {canManage ? (
         <div className="mb-8">
           <LibraryForm />
         </div>
@@ -208,6 +210,7 @@ export default async function LibraryPage({ params, searchParams }: LibraryPageP
           ))}
         </div>
       ) : null}
+      {canDelegate && <LibraryDelegation locale={locale} result={typeof searchParams.delegationResult === "string" ? searchParams.delegationResult : undefined} />}
       <LibraryCompletedBooks locale={locale} books={books} managed={managedBooks} result={typeof searchParams.bookResult === "string" ? searchParams.bookResult : undefined} />
       <LibraryCommunity
         locale={locale}

@@ -82,7 +82,7 @@ export function ReaderPanel({ certificates, canEdit, artworkReady, locale }: {
       });
       if (response.status === 409) { setNotice(t("retryConflict")); return; }
       if (!response.ok) throw new Error("Issue failed");
-      const { code } = await response.json() as { code: string };
+      const { code, emailDeliveryState } = await response.json() as { code: string; emailDeliveryState?: string | null };
       const data = await fetchPrint(code);
       setRows((previous) => previous.some((row) => row.code === code) ? previous : [{
         kind: "BOOK_READER", code, readingMonth: data.readingMonth, recipientName: `${data.recipientFirstName} ${data.recipientLastName}`, awardDate: data.awardDate, revokedAt: null,
@@ -90,7 +90,7 @@ export function ReaderPanel({ certificates, canEdit, artworkReady, locale }: {
       setConfirmed(false);
       setPreviewed(false);
       setImage({ src: await createImage(data), code });
-      setNotice(t("issued"));
+      setNotice(t("issued") + (emailDeliveryState === "SENT" ? " " + t("emailSent") : emailDeliveryState ? " " + t("emailNotConfirmed") : ""));
     });
   }
 
@@ -175,6 +175,12 @@ export function ReaderPanel({ certificates, canEdit, artworkReady, locale }: {
                 />
               </label>
             ))}
+            <label className="min-w-0 space-y-1 sm:col-span-2">
+              <span className="text-sm font-semibold text-ink-main">{t("recipientEmail")}</span>
+              <input className="field w-full" name="recipientEmail" type="email" dir="ltr" maxLength={254} autoComplete="off"
+                value={draft.recipientEmail} onChange={(event) => field("recipientEmail", event.target.value)} />
+              <span className="block text-sm text-ink-soft">{t("emailHint")}</span>
+            </label>
             <p className="text-sm text-ink-soft sm:col-span-2">{t("privacy")}</p>
             <div className="flex flex-wrap gap-2 sm:col-span-2">
               <button type="button" className="btn-secondary" onClick={preview}>{t("preview")}</button>

@@ -67,6 +67,7 @@ const securityHeaders = [
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   poweredByHeader: false,
+  experimental: { serverComponentsExternalPackages: ["@napi-rs/canvas"] },
   compress: true,
   images: {
     // Allow the R2 public host as an image source (defense in depth). When

@@ -227,13 +227,13 @@ export async function sendPasswordResetEmail(email: string, resetUrl: string): P
  * certificate issued by hand to someone who is not signed up). Direct SMTP:
  * there is no user, so no Telegram, push or in-site fallback exists.
  */
-export async function sendDirectEmail(to: string, subject: string, text: string): Promise<void> {
+export async function sendDirectEmail(to: string, subject: string, text: string, attachment?: { filename: string; content: Buffer; contentType: "image/png" }): Promise<void> {
   const settings = resolveSmtpSettings();
   if (!settings) {
     throw new NonRetryableError("SMTP_USER or SMTP_PASS missing");
   }
   await reserveOrdinaryEmail();
-  await getTransporter(settings).sendMail({ from: settings.from, to, subject, text });
+  await getTransporter(settings).sendMail({ from: settings.from, to, subject, text, ...(attachment ? { attachments: [attachment] } : {}) });
 }
 
 /** Bulk caller already reserved a durable quota attempt in its claim transaction. */

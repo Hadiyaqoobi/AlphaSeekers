@@ -37,6 +37,12 @@ export async function paintReader(canvas: HTMLCanvasElement, input: ReaderDraftA
     document.fonts.load(`90px ${NAME_FONT}`,recipient)]);
   if(art.naturalWidth!==width || art.naturalHeight!==height) throw new Error("Unexpected reader artwork size");
   ctx.drawImage(art,0,0);
+  drawReaderContent(ctx,input,draftMark);
+}
+export function drawReaderContent(ctx: Pick<CanvasRenderingContext2D, "fillStyle"|"textAlign"|"textBaseline"|"font"|"direction"|"measureText"|"fillText"|"fillRect">, input: ReaderDraftArt | ReaderPrintContent, draftMark: string) {
+  const {qrCenter,qrTop,qrBox}=READER_CANVAS;
+  const recipient=`${input.recipientFirstName} ${input.recipientLastName}`;
+  const body=readerBody(input);
   ctx.textAlign="center"; ctx.textBaseline="middle";
   const line=(value:string,size:number,x:number,y:number,max:number,font=FONT,min=19)=>{
     ctx.font=`${size}px ${font}`;ctx.direction=direction(value);

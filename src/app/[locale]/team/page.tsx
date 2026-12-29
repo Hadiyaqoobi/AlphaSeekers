@@ -4,7 +4,9 @@
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 
-import { teamMembers } from "@/lib/team-data";
+import { listTeamRoster } from "@/lib/platform/team-roster";
+
+export const dynamic = "force-dynamic";
 
 type TeamPageProps = { params: { locale: string } };
 
@@ -21,7 +23,7 @@ export default async function TeamPage({ params }: TeamPageProps) {
   const t = await getTranslations({ locale, namespace: "team" });
   const isDari = locale === "fa";
 
-  const sorted = [...teamMembers].sort((a, b) => a.order - b.order);
+  const sorted = await listTeamRoster();
 
   return (
     <>
@@ -66,7 +68,7 @@ export default async function TeamPage({ params }: TeamPageProps) {
                       {isCoFounder && (
                         <span className="absolute top-4 left-4 inline-flex items-center gap-1.5 bg-dark-100/95 backdrop-blur-sm text-land-green-400 text-xs font-semibold px-3 py-1.5 rounded-full shadow-sm">
                           <span className="w-1.5 h-1.5 rounded-full bg-land-green-500" />
-                          Co-Founder
+                          {isDari ? "هم‌بنیان‌گذار" : "Co-Founder"}
                         </span>
                       )}
                     </div>

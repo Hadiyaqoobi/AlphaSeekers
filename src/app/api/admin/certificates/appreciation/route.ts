@@ -8,6 +8,8 @@ import { issueAppreciation } from "@/lib/platform/appreciation-certificates";
 import { recordAudit } from "@/lib/security/audit";
 import { getClientIp } from "@/lib/security/rate-limit";
 
+import { emailStandaloneCertificate } from "@/lib/platform/standalone-certificate-email";
+
 const submission = z.strictObject({ confirmed: z.literal(true), submissionId: z.uuid(), draft: appreciationDraft });
 
 export async function POST(request: NextRequest) {
@@ -26,5 +28,7 @@ export async function POST(request: NextRequest) {
       targetType: "AppreciationCertificate", targetId: result.code, ipAddress: getClientIp(request),
     });
   }
-  return appreciationJson({ code: result.code, replayed: result.kind === "replayed" }, result.kind === "issued" ? 201 : 200);
+  const emailDeliveryState = result.kind === "replayed" ? result.emailDeliveryState :
+    input.data.draft.recipientEmail ? await emailStandaloneCertificate("appreciation",result.code).catch(() => "UNCONFIRMED") : null;
+  return appreciationJson({ code: result.code, replayed: result.kind === "replayed", emailDeliveryState }, result.kind === "issued" ? 201 : 200);
 }
