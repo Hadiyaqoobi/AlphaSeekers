@@ -7,6 +7,7 @@ import {
   fitSize,
   issuanceLayoutVersion,
   TEACHER_CERTIFICATE_LAYOUT_V3,
+  TEACHER_CERTIFICATE_LAYOUT_V4,
   formatIssuedDate,
   studentSentence,
   teacherDetailLine,
@@ -117,11 +118,17 @@ describe("certificate layout", () => {
     const v2 = certificateLayout({ ...teacher, layoutVersion: 2 });
     expect(v1.qr).toEqual({ x: 625, y: 1609, size: 143 });
     expect(v2.qr).toEqual({ x: 635, y: 1609, size: 143 });
-    expect(issuanceLayoutVersion(teacher.kind)).toBe(TEACHER_CERTIFICATE_LAYOUT_V3);
+    expect(issuanceLayoutVersion(teacher.kind)).toBe(TEACHER_CERTIFICATE_LAYOUT_V4);
     expect(issuanceLayoutVersion(student.kind)).toBe(2);
-    const v3 = certificateLayout({ ...teacher, layoutVersion: issuanceLayoutVersion(teacher.kind) });
+    const v3 = certificateLayout({ ...teacher, layoutVersion: TEACHER_CERTIFICATE_LAYOUT_V3 });
+    const v4 = certificateLayout({ ...teacher, layoutVersion: issuanceLayoutVersion(teacher.kind) });
     expect(v3.background).toBe(v2.background);
     expect(v3.qr).toEqual({ x: 635, y: 1340, size: 143 });
+    expect(v4.qr).toEqual({ x: 635, y: 1298, size: 143 });
+    expect(v4.background).toBe(v3.background);
+    expect(v4.lines.map(line => line.text)).toEqual(v3.lines.map(line => line.text));
+    expect(v4.lines.find(line => line.text === teacher.code)!.y).toBeGreaterThan(v4.qr.y + v4.qr.size);
+    expect(v4.lines.filter(line => !["Verify this certificate", teacher.code, "alphaseekers.org/verify"].includes(line.text))).toEqual(v3.lines.filter(line => !["Verify this certificate", teacher.code, "alphaseekers.org/verify"].includes(line.text)));
     expect(v3.lines.map(line => line.text)).toEqual(v2.lines.map(line => line.text));
     expect(v3.qr.x).toBeGreaterThan(595);
     expect(v3.qr.x + v3.qr.size).toBeLessThan(850);
@@ -144,16 +151,18 @@ describe("certificate layout", () => {
 });
 
 describe("certificate print layout compatibility", () => {
-  it("fills the page for revised teacher v2 and v3, preserving legacy and student rules", () => {
+  it("fills the page for revised teacher v2 through v4, preserving legacy and student rules", () => {
     const teacher = { ...student, kind: "TEACHER_RECOGNITION" as const };
     expect(usesRevisedCertificateLayout(teacher)).toBe(false);
     expect(usesRevisedCertificateLayout({ ...teacher, layoutVersion: 1 })).toBe(false);
     expect(usesRevisedCertificateLayout({ ...teacher, layoutVersion: 2 })).toBe(true);
     expect(usesRevisedCertificateLayout({ ...teacher, layoutVersion: 3 })).toBe(true);
+    expect(usesRevisedCertificateLayout({ ...teacher, layoutVersion: 4 })).toBe(true);
     expect(usesRevisedCertificateLayout(student)).toBe(false);
     expect(usesRevisedCertificateLayout({ ...student, layoutVersion: 1 })).toBe(false);
     expect(usesRevisedCertificateLayout({ ...student, layoutVersion: 2 })).toBe(true);
     expect(usesRevisedCertificateLayout({ ...student, layoutVersion: 3 })).toBe(false);
+    expect(usesRevisedCertificateLayout({ ...student, layoutVersion: 4 })).toBe(false);
     expect(certificateLayout({ ...teacher, layoutVersion: 3 }).qr).toEqual({ x: 635, y: 1340, size: 143 });
   });
 });

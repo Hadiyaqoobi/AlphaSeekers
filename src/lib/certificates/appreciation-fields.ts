@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { recipientEmailField } from "./recipient-email";
+import { formatCertificateName } from "./recipient-name";
 
 export const APPRECIATION_FIELDS_LIMITS = {
   namePart: 80,
@@ -32,8 +33,8 @@ export function parseAppreciationAwardDate(value: string): Date | null {
  * normalize form line endings, but preserve the staff member's own wording. */
 export const appreciationDraft = z.strictObject({
   recipientEmail: recipientEmailField,
-  recipientFirstName: singleLine(APPRECIATION_FIELDS_LIMITS.namePart),
-  recipientLastName: singleLine(APPRECIATION_FIELDS_LIMITS.namePart),
+  recipientFirstName: singleLine(APPRECIATION_FIELDS_LIMITS.namePart).transform(formatCertificateName),
+  recipientLastName: singleLine(APPRECIATION_FIELDS_LIMITS.namePart).transform(formatCertificateName),
   reason: z.string()
     .transform((value) => value.replace(/\r\n?/g, "\n").trim())
     .pipe(z.string().min(1).max(APPRECIATION_FIELDS_LIMITS.reason))

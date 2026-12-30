@@ -12,10 +12,11 @@
 export const CERTIFICATE_LAYOUT_V2 = 2;
 export const CURRENT_CERTIFICATE_LAYOUT_VERSION = CERTIFICATE_LAYOUT_V2;
 export const TEACHER_CERTIFICATE_LAYOUT_V3 = 3;
+export const TEACHER_CERTIFICATE_LAYOUT_V4 = 4;
 
 /** Record the version at issuance; students and historic teacher certificates are unchanged. */
 export function issuanceLayoutVersion(kind: CertificateKindName): number {
-  return kind === "TEACHER_RECOGNITION" ? TEACHER_CERTIFICATE_LAYOUT_V3 : CURRENT_CERTIFICATE_LAYOUT_VERSION;
+  return kind === "TEACHER_RECOGNITION" ? TEACHER_CERTIFICATE_LAYOUT_V4 : CURRENT_CERTIFICATE_LAYOUT_VERSION;
 }
 
 export type CertificateKindName = "STUDENT_COMPLETION" | "TEACHER_RECOGNITION";
@@ -117,12 +118,16 @@ export function teacherDetailLine(content: CertificateContent): string {
 /** Shared by preview/download and print; legacy certificates retain their original layout. */
 export function usesRevisedCertificateLayout(content: Pick<CertificateContent, "kind" | "layoutVersion">): boolean {
   return content.layoutVersion === CERTIFICATE_LAYOUT_V2 ||
-    (content.kind === "TEACHER_RECOGNITION" && content.layoutVersion === TEACHER_CERTIFICATE_LAYOUT_V3);
+    (content.kind === "TEACHER_RECOGNITION" &&
+      (content.layoutVersion === TEACHER_CERTIFICATE_LAYOUT_V3 || content.layoutVersion === TEACHER_CERTIFICATE_LAYOUT_V4));
 }
 
 export function certificateLayout(content: CertificateContent): CertificateLayout {
   const date = `Date: ${formatIssuedDate(content.issuedAt)}`;
   const higherTeacherQr = content.kind === "TEACHER_RECOGNITION" && content.layoutVersion === TEACHER_CERTIFICATE_LAYOUT_V3;
+  // Centre new teacher QR on the actual handwritten signature band. V1–V3
+  // are immutable, including their verification labels.
+  const centeredTeacherQr = content.kind === "TEACHER_RECOGNITION" && content.layoutVersion === TEACHER_CERTIFICATE_LAYOUT_V4;
   const updated = usesRevisedCertificateLayout(content);
 
   if (content.kind === "TEACHER_RECOGNITION") {
@@ -133,13 +138,13 @@ export function certificateLayout(content: CertificateContent): CertificateLayou
       background: updated
         ? "/certificates/templates/teacher-recognition-certificate-v2.jpg"
         : "/certificates/templates/teacher-recognition-certificate.jpg",
-      qr: { x: updated ? 635 : 625, y: higherTeacherQr ? 1340 : 1609, size: 143 },
+      qr: { x: updated ? 635 : 625, y: centeredTeacherQr ? 1298 : higherTeacherQr ? 1340 : 1609, size: 143 },
       lines: [
         line({ text: content.recipientName, x: 707, y: updated ? 1016 : 985, base: updated ? 112 : 120, family: "script", weight: 400, color: "#ab7c35", align: "center", maxWidth: 880 }),
         line({ text: teacherDetailLine(content), x: 707, y: 1199, base: 26, family: "serif", weight: 400, color: "#482f19", align: "center", maxWidth: 980, tracking: 0.08 }),
-        line({ ...small, text: "Verify this certificate", y: higherTeacherQr ? 1570 : updated ? 1768 : 1780 }),
-        line({ ...small, text: content.code, y: higherTeacherQr ? 1592 : updated ? 1790 : 1802 }),
-        line({ ...small, text: VERIFY_HOST, y: higherTeacherQr ? 1616 : updated ? 1814 : 1826 }),
+        line({ ...small, text: "Verify this certificate", y: centeredTeacherQr ? 1480 : higherTeacherQr ? 1570 : updated ? 1768 : 1780 }),
+        line({ ...small, text: content.code, y: centeredTeacherQr ? 1502 : higherTeacherQr ? 1592 : updated ? 1790 : 1802 }),
+        line({ ...small, text: VERIFY_HOST, y: centeredTeacherQr ? 1526 : higherTeacherQr ? 1616 : updated ? 1814 : 1826 }),
         line({ ...small, text: date, x: 218, y: updated ? 1800 : 1818, align: "left", maxWidth: 250 }),
       ],
     };

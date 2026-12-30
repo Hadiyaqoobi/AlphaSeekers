@@ -1,3 +1,4 @@
+import { formatCertificateName } from "@/lib/certificates/recipient-name";
 import { createHash } from "node:crypto";
 
 import { Prisma } from "@prisma/client";
@@ -32,6 +33,9 @@ function printContent(row: Prisma.AppreciationCertificateGetPayload<{ select: ty
 }
 
 export async function issueAppreciation(draft: ValidatedAppreciationDraft, actorId: string, submissionId: string) {
+  // Store the exact display names used by the shared draft parser and preview.
+  // Case-only retries also match pre-change snapshots without rewriting them.
+  draft = { ...draft, recipientFirstName: formatCertificateName(draft.recipientFirstName), recipientLastName: formatCertificateName(draft.recipientLastName) };
   // Same staff operation is idempotent even if two POSTs race; different
   // submission IDs allow distinct intentional awards for the same person.
   const id = createHash("sha256").update(JSON.stringify([actorId, submissionId])).digest("hex");
@@ -39,7 +43,7 @@ export async function issueAppreciation(draft: ValidatedAppreciationDraft, actor
     const row = await prisma.appreciationCertificate.findUnique({ where: { id }, select: printSelect });
     if (!row) return null;
     if (row.revokedAt ||
-        row.recipientFirstName !== draft.recipientFirstName || row.recipientLastName !== draft.recipientLastName ||
+        formatCertificateName(row.recipientFirstName) !== draft.recipientFirstName || formatCertificateName(row.recipientLastName) !== draft.recipientLastName ||
         row.recipientEmail !== draft.recipientEmail || row.reason !== draft.reason || row.instructorName !== draft.instructorName || row.awardDate.getTime() !== draft.awardDate.getTime()) {
       return { kind: "conflict" } as const;
     }
