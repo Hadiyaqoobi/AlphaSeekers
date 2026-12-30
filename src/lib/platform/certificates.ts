@@ -18,6 +18,7 @@ import { randomInt } from "node:crypto";
 import { Prisma, type CertificateKind } from "@prisma/client";
 
 import { issuanceLayoutVersion, type CertificateContent } from "@/lib/certificates/layout";
+import { formatCertificateName } from "@/lib/certificates/recipient-name";
 import { deliverWithFallback, sendDirectEmail } from "@/lib/integrations/notifications";
 import { prisma } from "@/lib/prisma";
 import { readThroughPublicCache } from "@/lib/platform/public-cache";
@@ -300,6 +301,7 @@ async function createCertificates(
     // which at 40 bits is not expected to ever happen.
     for (let attempt = 0; attempt < 2; attempt += 1) {
       const code = generateCertificateCode();
+      const recipientName = formatCertificateName(person.name);
       try {
         await prisma.certificate.create({
           data: {
@@ -308,7 +310,7 @@ async function createCertificates(
             layoutVersion: issuanceLayoutVersion(person.kind),
             userId: person.userId,
             classId: course.classId,
-            recipientName: person.name.trim(),
+            recipientName,
             className: course.className.trim(),
             teacherName: course.teacherName.trim(),
             detail: person.kind === "STUDENT_COMPLETION" ? length : term,
@@ -317,7 +319,7 @@ async function createCertificates(
             activeKey: person.key,
           },
         });
-        issued.push({ code, userId: person.userId, email: person.email, kind: person.kind, recipientName: person.name });
+        issued.push({ code, userId: person.userId, email: person.email, kind: person.kind, recipientName });
         break;
       } catch (error) {
         const target = error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002"

@@ -11,8 +11,8 @@ vi.mock("@/lib/security/audit",()=>({recordAudit:state.audit}));
 import {NextRequest} from "next/server";
 import {POST as appPOST} from "@/app/api/admin/certificates/appreciation/route";
 import {POST as readerPOST} from "@/app/api/admin/certificates/reader/route";
-const fixtures={appreciation:{recipientFirstName:"Synthetic",recipientLastName:"Recipient",awardDate:"2026-12-29",reason:"Test award"},
- reader:{recipientFirstName:"Synthetic",recipientLastName:"Recipient",awardDate:"2026-12-29",readingMonth:"2026-12",bookTitle:"Test book",authorName:"Test author"}};
+const fixtures={appreciation:{recipientFirstName:"synthetic",recipientLastName:"recipient",awardDate:"2026-12-29",reason:"Test award"},
+ reader:{recipientFirstName:"synthetic",recipientLastName:"recipient",awardDate:"2026-12-29",readingMonth:"2026-12",bookTitle:"Test book",authorName:"Test author"}};
 const id="c6d7c603-2fe0-4617-96ba-d145c59daee1";
 const req=(kind:string,draft:object,confirmed=true)=>new NextRequest("http://localhost/api/admin/certificates/"+kind,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({confirmed,submissionId:id,draft})});
 describe("standalone certificate issuance entry points",()=>{
@@ -26,6 +26,7 @@ describe("standalone certificate issuance entry points",()=>{
   it(kind+" blank email issues without send; filled issue sends once; replay does not resend",async()=>{
     let response=await post(req(kind,{...fixtures[kind],recipientEmail:""}));
     expect(response.status).toBe(201);expect(state.send).not.toHaveBeenCalled();
+    expect(state.issue.mock.calls[0][0]).toMatchObject({recipientFirstName:"Synthetic",recipientLastName:"Recipient"});
     response=await post(req(kind,{...fixtures[kind],recipientEmail:"qa@example.org"}));
     expect(response.status).toBe(201);expect(await response.json()).toMatchObject({emailDeliveryState:"SENT"});
     expect(state.send).toHaveBeenCalledWith(kind,"synthetic-code");

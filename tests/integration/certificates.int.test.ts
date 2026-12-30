@@ -40,7 +40,7 @@ async function cleanup() {
 async function setup(slug: string) {
   const user = (s: string, role: "TEACHER" | "STUDENT" | "ADMIN") =>
     prisma.user.create({
-      data: { name: `${TAG} ${s}`, email: email(`${slug}-${s}`), role, approvedAt: new Date() },
+      data: { name: `${TAG} ${s.toLowerCase()}`, email: email(`${slug}-${s}`), role, approvedAt: new Date() },
       select: { id: true, name: true },
     });
   const [teacher, staff, a, b, outsider] = await Promise.all([
@@ -89,15 +89,17 @@ d("certificates", () => {
     expect(result).toMatchObject({ ok: true, alreadyHad: 0 });
     if (!result.ok) return;
     expect(result.issued).toHaveLength(3);
+    expect(result.issued.map(r => r.recipientName).sort()).toEqual(["Certs Amina", "Certs Bilal", "Certs Teacher"]);
+    expect((await prisma.user.findUniqueOrThrow({where:{id:a.id}})).name).toBe(a.name);
 
     const rows = await listClassCertificates(klass.id);
     const forTeacher = rows.find((r) => r.userId === teacher.id);
-    expect(forTeacher).toMatchObject({ kind: "TEACHER_RECOGNITION", detail: "Fall 2026", hours: "24 hours" });
-    expect(await findCertificateForVerify(forTeacher!.code)).toMatchObject({ layoutVersion: 3 });
+    expect(forTeacher).toMatchObject({ kind: "TEACHER_RECOGNITION", recipientName: "Certs Teacher", detail: "Fall 2026", hours: "24 hours" });
+    expect(await findCertificateForVerify(forTeacher!.code)).toMatchObject({ layoutVersion: 4 });
     const forA = rows.find((r) => r.userId === a.id);
     expect(forA).toMatchObject({
       kind: "STUDENT_COMPLETION",
-      recipientName: a.name,
+      recipientName: "Certs Amina",
       className: klass.name,
       teacherName: teacher.name,
       detail: "8-week",
@@ -137,7 +139,7 @@ d("certificates", () => {
     const code = result.issued[0].code;
 
     const found = await findCertificateForVerify(code.toLowerCase());
-    expect(found).toMatchObject({ code, recipientName: a.name, revokedAt: null, layoutVersion: 2 });
+    expect(found).toMatchObject({ code, recipientName: "Certs Amina", revokedAt: null, layoutVersion: 2 });
 
     await revokeCertificate(code, "Name was misspelled");
     // The write itself invalidates the public cache: no stale "verified".
@@ -154,9 +156,9 @@ d("certificates", () => {
   it("keeps the original artwork for certificates written without an explicit layout", async () => {
     const code = ["AS", "2099", "TEST", "0002"].join("-");
     await prisma.certificate.create({
-      data: { code, kind: "STUDENT_COMPLETION", recipientName: "QA_PERSON_101", className: "QA_COURSE_101", teacherName: "QA_TEACHER_101" },
+      data: { code, kind: "STUDENT_COMPLETION", recipientName: "historical lowercase", className: "QA_COURSE_101", teacherName: "QA_TEACHER_101" },
     });
-    expect(await findCertificateForVerify(code)).toMatchObject({ code, layoutVersion: 1 });
+    expect(await findCertificateForVerify(code)).toMatchObject({ code, layoutVersion: 1, recipientName: "historical lowercase" });
   });
 
   it("returns nothing for an unknown or malformed code, and keeps the hand-made one", async () => {
@@ -175,7 +177,7 @@ d("certificates", () => {
     await prisma.user.delete({ where: { id: a.id } });
 
     expect(await findCertificateForVerify(result.issued[0].code)).toMatchObject({
-      recipientName: a.name,
+      recipientName: "Certs Amina",
       className: klass.name,
     });
   });
@@ -185,7 +187,7 @@ d("certificates", () => {
     const input = {
       classId: klass.id,
       issuedById: staff.id,
-      name: "  QA_PERSON   102  ",
+      name: "  synthetic   recipient  ",
       email: "qa-person-102@example.invalid",
       kind: "STUDENT_COMPLETION" as const,
       length: "6-week",
@@ -194,13 +196,13 @@ d("certificates", () => {
     const first = await issueManualCertificate(input);
     expect(first).toMatchObject({ ok: true, alreadyHad: 0 });
     if (!first.ok) return;
-    expect(first.issued[0]).toMatchObject({ userId: null, email: "qa-person-102@example.invalid", recipientName: "QA_PERSON 102" });
+    expect(first.issued[0]).toMatchObject({ userId: null, email: "qa-person-102@example.invalid", recipientName: "Synthetic Recipient" });
 
     const found = await findCertificateForVerify(first.issued[0].code);
-    expect(found).toMatchObject({ recipientName: "QA_PERSON 102", className: klass.name, teacherName: teacher.name, detail: "6-week" });
+    expect(found).toMatchObject({ recipientName: "Synthetic Recipient", className: klass.name, teacherName: teacher.name, detail: "6-week" });
 
     // A double click, or the same name typed again in other case: not a second one.
-    expect(await issueManualCertificate({ ...input, name: "qa_person 102" })).toMatchObject({ ok: true, alreadyHad: 1, issued: [] });
+    expect(await issueManualCertificate({ ...input, name: "SYNTHETIC RECIPIENT" })).toMatchObject({ ok: true, alreadyHad: 1, issued: [] });
   });
 
   it("links a typed-in email to its account, so it shows on their dashboard and is not issued twice", async () => {
@@ -235,7 +237,7 @@ d("certificates", () => {
     const { staff } = await setup("standalone");
     const input = {
       issuedById: staff.id,
-      name: "QA_PERSON_106",
+      name: "synthetic recipient",
       kind: "STUDENT_COMPLETION" as const,
       className: `${TAG} QA_COURSE_104`,
       teacherName: "QA_TEACHER_104",
@@ -250,7 +252,7 @@ d("certificates", () => {
     const row = await prisma.certificate.findUniqueOrThrow({ where: { code }, select: { classId: true, userId: true } });
     expect(row).toEqual({ classId: null, userId: null });
     expect(await findCertificateForVerify(code)).toMatchObject({
-      recipientName: "QA_PERSON_106",
+      recipientName: "Synthetic Recipient",
       className: `${TAG} QA_COURSE_104`,
       teacherName: "QA_TEACHER_104",
       detail: "6-week",
@@ -259,7 +261,7 @@ d("certificates", () => {
 
     // Same person, same course, other case: skipped. A different course is a new one.
     expect(
-      await issueStandaloneCertificate({ ...input, name: "QA_PERSON_106", className: `${TAG} qa_course_104` }),
+      await issueStandaloneCertificate({ ...input, name: "SYNTHETIC RECIPIENT", className: `${TAG} qa_course_104` }),
     ).toMatchObject({ ok: true, alreadyHad: 1, issued: [] });
     expect(await issueStandaloneCertificate({ ...input, className: `${TAG} QA_COURSE_105` })).toMatchObject({ ok: true, alreadyHad: 0 });
 
@@ -274,7 +276,7 @@ d("certificates", () => {
 
     const result = await issueStandaloneCertificate({
       issuedById: staff.id,
-      name: "QA_TEACHER_105",
+      name: "synthetic teacher",
       email: account.email,
       kind: "TEACHER_RECOGNITION",
       className: `${TAG} QA_COURSE_106`,
@@ -285,7 +287,8 @@ d("certificates", () => {
     if (!result.ok) throw new Error("not issued");
     expect(result.issued[0]).toMatchObject({ userId: teacher.id });
     expect(await findCertificateForVerify(result.issued[0].code)).toMatchObject({
-      teacherName: "QA_TEACHER_105",
+      recipientName: "Synthetic Teacher",
+      teacherName: "synthetic teacher",
       detail: "Fall 2026",
       hours: "24 hours",
     });

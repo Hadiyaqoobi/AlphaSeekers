@@ -1,3 +1,4 @@
+import { formatCertificateName } from "@/lib/certificates/recipient-name";
 import { createHash } from "node:crypto";
 import QRCode from "qrcode";
 import { certificateVerifyUrl } from "@/lib/platform/certificates";
@@ -12,13 +13,16 @@ import { generateReaderCode, normalizeReaderCode } from "@/lib/certificates/read
 // The library award is manual; there is no automatic ranking or assumption
 // that only one award is allowed globally each month.
 export async function issueReader(draft: ValidatedReaderDraft, actorId: string, submissionId: string) {
+  // Store the exact display names used by the shared draft parser and preview.
+  // Case-only retries also match pre-change snapshots without rewriting them.
+  draft = { ...draft, recipientFirstName: formatCertificateName(draft.recipientFirstName), recipientLastName: formatCertificateName(draft.recipientLastName) };
   if (!(await readerArtworkReady())) return { kind: "unavailable" } as const;
   const id = createHash("sha256").update(JSON.stringify(["reader", actorId, submissionId])).digest("hex");
   const readExisting = async () => {
     const current = await prisma.bookReaderCertificate.findUnique({ where: { id } });
     if (!current) return null;
-    if (current.revokedAt || current.recipientFirstName !== draft.recipientFirstName ||
-        current.recipientLastName !== draft.recipientLastName || current.recipientEmail !== draft.recipientEmail || current.bookTitle !== draft.bookTitle ||
+    if (current.revokedAt || formatCertificateName(current.recipientFirstName) !== draft.recipientFirstName ||
+        formatCertificateName(current.recipientLastName) !== draft.recipientLastName || current.recipientEmail !== draft.recipientEmail || current.bookTitle !== draft.bookTitle ||
         current.authorName !== draft.authorName || current.readingMonth !== draft.readingMonth ||
         current.awardDate.getTime() !== draft.awardDate.getTime()) return { kind: "conflict" } as const;
     return { kind: "replayed", code: current.code, emailDeliveryState: current.emailDeliveryState } as const;

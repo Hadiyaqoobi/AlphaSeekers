@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 
 import { appreciationDraft } from "@/lib/certificates/appreciation-fields";
@@ -74,16 +75,30 @@ suite("Appreciation persistence against Postgres", () => {
 
   it("deduplicates concurrent retries, protects altered replays, and lets staff issue a distinct award", async () => {
     const { layoutVersion: _layout, issuedById, ...draft } = base;
+    draft.recipientFirstName = "test";
+    draft.recipientLastName = "contributor";
     const request = "123e4567-e89b-42d3-a456-426614174000";
     const results = await Promise.all([issueAppreciation(draft, issuedById, request), issueAppreciation(draft, issuedById, request)]);
     expect(results.map((item) => item.kind).sort()).toEqual(["issued", "replayed"]);
     const issued = results.find((item) => item.kind === "issued");
     expect(issued?.code).toMatch(/^AS-APP-/);
-    expect(await getAppreciationPrintForStaff(issued!.code)).toMatchObject({ layoutVersion: 3 });
+    expect(await getAppreciationPrintForStaff(issued!.code)).toMatchObject({ layoutVersion: 3, recipientFirstName: "Test", recipientLastName: "Contributor" });
     expect(await issueAppreciation({ ...draft, reason: "Changed reason" }, issuedById, request)).toEqual({ kind: "conflict" });
     const fresh = await issueAppreciation(draft, issuedById, "123e4567-e89b-42d3-a456-426614174001");
     expect(fresh.kind).toBe("issued");
     expect(await prisma.appreciationCertificate.count({ where: { issuedById } })).toBe(2);
+  });
+
+  it("replays an old lowercase award without changing its printed name or code", async () => {
+    const {layoutVersion: _layout, issuedById, ...draft} = base;
+    const submissionId = "123e4567-e89b-42d3-a456-426614174009";
+    const id = createHash("sha256").update(JSON.stringify([issuedById, submissionId])).digest("hex");
+    await prisma.appreciationCertificate.create({data:{...base,id,code,recipientFirstName:"test",recipientLastName:"contributor"}});
+    const old = await getAppreciationPrintForStaff(code);
+    expect(await issueAppreciation(draft,issuedById,submissionId)).toMatchObject({kind:"replayed",code});
+    expect(await getAppreciationPrintForStaff(code)).toEqual(old);
+    expect(old).toMatchObject({recipientFirstName:"test",recipientLastName:"contributor",layoutVersion:1});
+    expect(await issueAppreciation({...draft,recipientLastName:"Different"},issuedById,submissionId)).toEqual({kind:"conflict"});
   });
 
   it("keeps version two printable with its original layout and QR code after v3 issuance", async () => {
