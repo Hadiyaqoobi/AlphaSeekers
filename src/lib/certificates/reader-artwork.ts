@@ -2,7 +2,7 @@ import "server-only";
 import { createHash } from "node:crypto";
 import { readFile, stat } from "node:fs/promises";
 
-export const BOOK_READER_LAYOUT_V1 = 1;
+import { CURRENT_BOOK_READER_LAYOUT, isBookReaderLayout } from "./reader-types";
 export const READER_ARTWORK_V1_BYTES = 224526;
 const BASE64_BYTES = 4 * Math.ceil(READER_ARTWORK_V1_BYTES / 3);
 const SHA256 = "65ecdbb8df8c9745d43e869fdf97a988d26b729dc0d417c88ea597f1003011e2";
@@ -11,8 +11,9 @@ const PNG_HEADER = Buffer.from([137,80,78,71,13,10,26,10]);
 
 // Exact, private derivative of the owner-uploaded PDF. Only the placeholder
 // text and its separate shadow object were removed; all other pixels matched.
-export async function loadReaderArtwork(layoutVersion = BOOK_READER_LAYOUT_V1) {
-  if (layoutVersion !== BOOK_READER_LAYOUT_V1) return null;
+export async function loadReaderArtwork(layoutVersion = CURRENT_BOOK_READER_LAYOUT) {
+  // Both layout versions use the identical signed artwork; only name placement differs.
+  if (!isBookReaderLayout(layoutVersion)) return null;
   try {
     const path = process.env.READER_V1_PATH || DEFAULT_FILE;
     const info = await stat(path);

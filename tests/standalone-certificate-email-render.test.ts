@@ -68,4 +68,33 @@ describe("flattened email rendering",()=>{
     expect(png.readUInt32BE(16)).toBe(2000);expect(png.readUInt32BE(20)).toBe(1415);
     await expect(renderStandaloneCertificate("reader",blank(1414),content)).rejects.toThrow("dimensions");
   });
+  it.each([["Synthetic","Reader"],["Elizabeth","Young"],["نمونه","آزمایشی"],["A".repeat(35),"G".repeat(35)]])(
+    "moves only the new Reader recipient down 20 pixels, keeping it above the underline (%s %s)", async (recipientFirstName,recipientLastName) => {
+      const code="AS-READ-2026-0000-0000-0001";
+      const content={code,recipientFirstName,recipientLastName,bookTitle:"A synthetic title",authorName:"Synthetic author",readingMonth:"2026-12",awardDate:"2026-12-30",layoutVersion:1,qr:qr(code)};
+      // The real private artwork is deliberately absent from tests.
+      const art=blank(1415);
+      const pixels=async(version:number)=>{
+        const canvas=createCanvas(2000,1415),ctx=canvas.getContext("2d");
+        ctx.drawImage(await loadImage(await renderStandaloneCertificate("reader",art,{...content,layoutVersion:version})),0,0);
+        return Buffer.from(ctx.getImageData(0,0,2000,1415).data);
+      };
+      const old=await pixels(1),next=await pixels(2),row=2000*4;
+      const bottom=(p:Buffer)=>{
+        for(let y=709;y>=500;y--)for(let x=300;x<1700;x++){
+          const i=(y*2000+x)*4;
+          if(p[i]<245 && p[i+1]<230 && p[i+2]<190)return y;
+        }
+        return -1;
+      };
+      expect(bottom(old)).toBeGreaterThan(500);
+      expect(bottom(next)-bottom(old)).toBe(20);
+      expect(bottom(next)).toBeLessThan(708);
+      expect(old.subarray(0,500*row).equals(next.subarray(0,500*row))).toBe(true);
+      expect(old.subarray(710*row).equals(next.subarray(710*row))).toBe(true);
+      expect((await pixels(1)).equals(old)).toBe(true);
+      await expect(renderStandaloneCertificate("reader",art,{...content,layoutVersion:99})).rejects.toThrow("Unsupported certificate version");
+    }
+  );
+
 });

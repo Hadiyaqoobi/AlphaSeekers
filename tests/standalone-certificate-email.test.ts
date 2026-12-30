@@ -37,6 +37,12 @@ describe("standalone certificate transactional email",()=>{
       expect(state.claim.mock.calls[1][0].data).toEqual({emailDeliveryState:"SENT"});
     });
   }
+  it.each([1,2])("binds Reader attachment rendering to issued version %i",async version=>{
+    state.reader.mockResolvedValue({code:"synthetic-code",layoutVersion:version});
+    expect(await emailStandaloneCertificate("reader","synthetic-code")).toBe("SENT");
+    expect(state.artwork).toHaveBeenCalledWith(version);
+    expect(state.render).toHaveBeenCalledWith("reader",Buffer.from("synthetic art"),{code:"synthetic-code",layoutVersion:version});
+  });
   it("does not email another time after atomic claim is taken",async()=>{
     state.claim.mockResolvedValueOnce({count:0});
     expect(await emailStandaloneCertificate("reader","synthetic-code")).toBe("UNCONFIRMED");

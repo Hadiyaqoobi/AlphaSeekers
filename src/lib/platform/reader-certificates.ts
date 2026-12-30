@@ -2,11 +2,11 @@ import { formatCertificateName } from "@/lib/certificates/recipient-name";
 import { createHash } from "node:crypto";
 import QRCode from "qrcode";
 import { certificateVerifyUrl } from "@/lib/platform/certificates";
-import type { ReaderPrintContent, ReaderVerification } from "@/lib/certificates/reader-types";
+import { CURRENT_BOOK_READER_LAYOUT, type ReaderPrintContent, type ReaderVerification } from "@/lib/certificates/reader-types";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { invalidatePublicCache, readThroughPublicCache } from "@/lib/platform/public-cache";
-import { BOOK_READER_LAYOUT_V1, readerArtworkReady } from "@/lib/certificates/reader-artwork";
+import { readerArtworkReady } from "@/lib/certificates/reader-artwork";
 import type { ValidatedReaderDraft } from "@/lib/certificates/reader-fields";
 import { generateReaderCode, normalizeReaderCode } from "@/lib/certificates/reader-verification";
 
@@ -34,7 +34,7 @@ export async function issueReader(draft: ValidatedReaderDraft, actorId: string, 
     try {
       await prisma.$transaction(async tx => {
         await tx.bookReaderCertificate.create({
-          data: { id, code, ...draft, layoutVersion: BOOK_READER_LAYOUT_V1, issuedById: actorId, emailDeliveryState: draft.recipientEmail ? "CLAIMED" : null },
+          data: { id, code, ...draft, layoutVersion: CURRENT_BOOK_READER_LAYOUT, issuedById: actorId, emailDeliveryState: draft.recipientEmail ? "CLAIMED" : null },
         });
         await tx.auditLog.create({ data: {
           actorId, action: "certificate.issue", targetType: "BookReaderCertificate", targetId: code,
