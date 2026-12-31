@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
-vi.mock("@/lib/certificates/reader-artwork", () => ({ BOOK_READER_LAYOUT_V1: 1, readerArtworkReady: async () => true }));
+vi.mock("@/lib/certificates/reader-artwork", () => ({ readerArtworkReady: async () => true }));
 import { readerDraft } from "@/lib/certificates/reader-fields";
 import { findReaderForVerify, getReaderPrintForStaff, issueReader } from "@/lib/platform/reader-certificates";
 import { prisma } from "@/lib/prisma";
@@ -20,7 +20,7 @@ suite("Reader certificate new and historical display names", () => {
     expect(result.kind).toBe("issued");
     if(result.kind!=="issued") throw new Error("not issued");
     const expected={recipientFirstName:"Synthetic",recipientLastName:"Reader"};
-    expect(await getReaderPrintForStaff(result.code)).toMatchObject(expected);
+    expect(await getReaderPrintForStaff(result.code)).toMatchObject({...expected,layoutVersion:2});
     expect(await findReaderForVerify(result.code)).toMatchObject(expected);
     expect(await issueReader(draft,actor,submissionId)).toMatchObject({kind:"replayed",code:result.code});
     expect(await issueReader({...draft,recipientLastName:"Different"},actor,submissionId)).toEqual({kind:"conflict"});

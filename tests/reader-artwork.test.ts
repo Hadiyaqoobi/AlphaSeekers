@@ -14,7 +14,9 @@ describe("Reader artwork binding",()=>{
       bytes.writeUInt32BE(2000,16);bytes.writeUInt32BE(1415,20);
       const path=join(dir,"fake.png");await writeFile(path,bytes);vi.stubEnv("READER_V1_PATH",path);
       expect(await loadReaderArtwork()).toBeNull();
+      expect(await loadReaderArtwork(1)).toBeNull();
       expect(await loadReaderArtwork(2)).toBeNull();
+      expect(await loadReaderArtwork(99)).toBeNull();
       await writeFile(path,bytes.toString("base64"));
       expect(await loadReaderArtwork()).toBeNull();
     } finally {await rm(dir,{recursive:true,force:true});}

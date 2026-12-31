@@ -31,7 +31,8 @@ export async function emailStandaloneCertificate(kind: "appreciation"|"reader", 
       if (!art || !content) throw new Error("Certificate artwork unavailable");
       png = await renderStandaloneCertificate(kind,art,content);
     } else {
-      const [art,content] = await Promise.all([loadReaderArtwork(),getReaderPrintForStaff(code)]);
+      const content = await getReaderPrintForStaff(code);
+      const art = content ? await loadReaderArtwork(content.layoutVersion) : null;
       if (!art || !content) throw new Error("Certificate artwork unavailable");
       png = await renderStandaloneCertificate(kind,art,content);
     }

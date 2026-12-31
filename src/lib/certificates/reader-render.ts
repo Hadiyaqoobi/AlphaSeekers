@@ -1,5 +1,5 @@
 import { appreciationLineBreaks } from "./appreciation-render";
-import { READER_API, type ReaderDraftArt, type ReaderPrintContent } from "./reader-types";
+import { READER_API, BOOK_READER_LAYOUT_V1, CURRENT_BOOK_READER_LAYOUT, isBookReaderLayout, type ReaderDraftArt, type ReaderPrintContent } from "./reader-types";
 
 export const READER_CANVAS = { width: 2000, height: 1415, qrCenter: 1000, qrTop: 971, qrBox: 180 };
 const FONT = '"Noto Serif", Georgia, "Noto Naskh Arabic", Tahoma, serif';
@@ -25,8 +25,8 @@ function background(version: number) {
   });
 }
 export async function paintReader(canvas: HTMLCanvasElement, input: ReaderDraftArt | ReaderPrintContent, draftMark: string) {
-  const version = "code" in input ? input.layoutVersion : 1;
-  if (version !== 1) throw new Error("Unknown Reader artwork version");
+  const version = "code" in input ? input.layoutVersion : CURRENT_BOOK_READER_LAYOUT;
+  if (!isBookReaderLayout(version)) throw new Error("Unknown Reader artwork version");
   const {width,height,qrCenter,qrTop,qrBox}=READER_CANVAS;
   canvas.width=width; canvas.height=height;
   const ctx=canvas.getContext("2d");
@@ -41,6 +41,8 @@ export async function paintReader(canvas: HTMLCanvasElement, input: ReaderDraftA
 }
 export function drawReaderContent(ctx: Pick<CanvasRenderingContext2D, "fillStyle"|"textAlign"|"textBaseline"|"font"|"direction"|"measureText"|"fillText"|"fillRect">, input: ReaderDraftArt | ReaderPrintContent, draftMark: string) {
   const {qrCenter,qrTop,qrBox}=READER_CANVAS;
+  const version = "code" in input ? input.layoutVersion : CURRENT_BOOK_READER_LAYOUT;
+  if (!isBookReaderLayout(version)) throw new Error("Unknown Reader artwork version");
   const recipient=`${input.recipientFirstName} ${input.recipientLastName}`;
   const body=readerBody(input);
   ctx.textAlign="center"; ctx.textBaseline="middle";
@@ -51,7 +53,7 @@ export function drawReaderContent(ctx: Pick<CanvasRenderingContext2D, "fillStyle
     ctx.fillText(value,x,y);
   };
   ctx.fillStyle="#D6AF56";
-  line(recipient,106,1000,617,1370,direction(recipient)==="rtl"?FONT:NAME_FONT);
+  line(recipient,106,1000,version === BOOK_READER_LAYOUT_V1 ? 617 : 637,1370,direction(recipient)==="rtl"?FONT:NAME_FONT);
   ctx.fillStyle=COLOR;
   let fitted=false;
   for(let size=38;size>=20;size--){
