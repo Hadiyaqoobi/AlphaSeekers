@@ -14,3 +14,7 @@ Recipient ledgers retain only stable account IDs (no email addresses); account d
 
 ## Administrator-confirmed individual addresses
 A super admin may record an independently verified individual email address with a reference to the actual verification record. The separate address, actor and timestamp are stored atomically with an audit entry. This is not a subscription, does not change notification preferences, does not backfill legacy accounts, and does not replay previously skipped delivery records. The exact current address must match; changed addresses fail closed. Explicit recipient email permission, delivery quotas, withdrawal and duplicate protection remain required. No live credentials or recipient lists belong in code or test fixtures. Review Dari UI copy before release.
+
+### Re-evaluating a published recipient snapshot
+
+The administrator can explicitly select Refresh eligible recipients on an active published campaign. This checks only original recipient rows skipped at publication before any send attempt. It uses current eligibility, locks against withdrawal/worker claim, records a count-only audit, excludes later registrations, and never requeues attempted, uncertain, sent, or withdrawn rows. It does not record verification, edit notification preferences, enable sending, alter limits, or send a second copy of the invitation. The regular worker rechecks eligibility before sending and stays paused unless the sender is configured. A zero result means that no original skipped recipient has become eligible.
