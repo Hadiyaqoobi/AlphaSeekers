@@ -133,6 +133,10 @@ model User {
   pushSubscription     String?
   notificationPrefs    String? // JSON: { telegram: bool, webPush: bool, email: bool }
   announcementVerifiedEmail String? // verified Google identity only; never backfill from claimed address
+  announcementAdminVerifiedEmail String? // exact address independently confirmed by a super admin
+  announcementAdminVerifiedAt DateTime?
+  announcementAdminVerifiedById String?
+  announcementAdminVerificationRef String? // opaque reference to an actual verification record, not a consent flag
   announcementRecipients AnnouncementRecipient[]
   libraryManagerGrant LibraryManagerGrant?
 

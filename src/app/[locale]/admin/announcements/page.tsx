@@ -1,9 +1,9 @@
 import { redirect } from "next/navigation";
 import { can,getAccessControl } from "@/lib/security/permissions";
 import { adminAnnouncements,previewAudience } from "@/lib/platform/announcements";
-import { saveDraft,publishDraft,withdrawPublished } from "./actions";
+import { saveDraft,publishDraft,withdrawPublished,verifyRecipientAddress } from "./actions";
 export const dynamic="force-dynamic";
-export default async function AdminAnnouncementsPage({params,searchParams}:{params:{locale:string},searchParams:{error?:string}}){
+export default async function AdminAnnouncementsPage({params,searchParams}:{params:{locale:string},searchParams:{error?:string;verified?:string}}){
  const {locale}=params;
  const fa=locale==="fa"; const tr=(en:string,dari:string)=>fa?dari:en;
  const access=await getAccessControl();
@@ -24,6 +24,15 @@ export default async function AdminAnnouncementsPage({params,searchParams}:{para
  <button className="rounded bg-blue-700 text-white p-2" type="submit">{tr("Save draft","ذخیره پیش‌نویس")}</button>
  </form>
  <p>{tr("Estimated email-eligible users","کاربران واجد شرایط ایمیل")}: {audience.eligible}; {tr("Not eligible","فاقد شرایط")}: {audience.skipped}. {tr("Unverified addresses (included in skipped)","نشانی‌های تأییدنشده (در شمار رد شده)")} : {audience.unverified}. {tr("Only verified addresses with email explicitly enabled receive bulk mail; others can view notices in the website.","فقط نشانی‌های تأییدشده با ایمیل فعال پیام دریافت می‌کنند؛ دیگران اعلان را در وب‌سایت می‌بینند.")} {!audience.emailEnabled && tr("Email sending is paused pending sender configuration.","ارسال ایمیل تا تنظیم فرستنده متوقف است.")}</p>
+ {access.isSuper && <form action={verifyRecipientAddress.bind(null,locale)} className="grid gap-3 rounded border p-4" dir="ltr">
+ <h2 className="font-bold">Administrator-confirmed email address</h2>
+ <p>Record an individual address that you have independently verified for its owner. This does not change their email subscription or send the announcement.</p>
+ {searchParams.verified === "1" && <p role="status">Address confirmation saved.</p>}
+ <label>Exact account email<input name="email" type="email" required maxLength={254} className="block w-full border rounded p-2"/></label>
+ <label>Individual verification record reference (no personal details)<input name="reference" required minLength={8} maxLength={160} className="block w-full border rounded p-2"/></label>
+ <label><input name="confirm" type="checkbox" value="yes" required/> I have independently verified that this exact address belongs to the account owner.</label>
+ <button className="rounded border p-2" type="submit">Record address verification</button>
+ </form>}
  {items.map(a=>{const counts=Object.fromEntries(["QUEUED","SENDING","SENT","SKIPPED","FAILED","UNCERTAIN"].map(s=>[s,a.recipients.filter(r=>r.status===s).length]));return <article key={a.id} className="rounded border p-4 space-y-2">
   <h2 className="font-bold">{a.title}</h2><p className="whitespace-pre-wrap">{a.body}</p>
   {a.meetingAt && <p>{a.meetingAt.toISOString()}</p>}

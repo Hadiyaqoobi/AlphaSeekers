@@ -1,9 +1,10 @@
 "use server";
 import { redirect } from "next/navigation";
-import { requirePermission } from "@/lib/security/permissions";
+import { requirePermission, requireSuperAdmin } from "@/lib/security/permissions";
 import { recordAudit } from "@/lib/security/audit";
 import { announcementInput } from "@/lib/platform/announcements-policy";
 import { createDraft, publish, withdraw } from "@/lib/platform/announcements";
+import { addressVerificationInput, confirmAddress } from "@/lib/platform/admin-address-verification";
 function location(locale:string){return `/${locale==="fa"?"fa":"en"}/admin/announcements`;}
 export async function saveDraft(locale:string, data:FormData){
   const access=await requirePermission("announcements.publish");
@@ -35,4 +36,12 @@ export async function withdrawPublished(locale:string,data:FormData){
   if(!item?.withdrawnAt) redirect(location(locale)+"?error=invalid");
   await recordAudit({actorId:access.userId,actorEmail:access.email,action:"announcement.withdraw",targetType:"PublishedAnnouncement",targetId:item.id});
   redirect(location(locale));
+}
+
+export async function verifyRecipientAddress(locale:string,data:FormData){
+  const access=await requireSuperAdmin();
+  const parsed=addressVerificationInput.safeParse({email:data.get("email"),reference:data.get("reference"),confirmed:data.get("confirm")});
+  if(!parsed.success) redirect(location(locale)+"?error=invalid-verification");
+  if(!await confirmAddress(access.userId,parsed.data)) redirect(location(locale)+"?error=invalid-verification");
+  redirect(location(locale)+"?verified=1");
 }
