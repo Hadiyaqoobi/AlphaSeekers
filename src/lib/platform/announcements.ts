@@ -34,6 +34,30 @@ export async function publish(id:string) {
   if(result?.publishedAt && !result.withdrawnAt && bulkBudget(process.env)>0) scheduleBackgroundDrain();
   return result;
 }
+/**
+ * Re-evaluate only recipients skipped before any send was attempted during
+ * publication. Never create new recipients, retry attempted messages, bypass
+ * eligibility, reopen withdrawn/expired announcements, or change sender settings.
+ */
+export async function refreshSkippedRecipients(id:string, actorId:string): Promise<number|null>{
+  const count=await prisma.$transaction(async tx=>{
+    await tx.$queryRaw`SELECT pg_advisory_xact_lock(59283741)::text`;
+    const item=await tx.publishedAnnouncement.findUnique({where:{id}});
+    if(!item?.publishedAt || item.withdrawnAt ||
+      (item.kind==="MEETING" && (!item.meetingAt || item.meetingAt<=new Date()))) return null;
+    const skipped={announcementId:id,status:"SKIPPED",attempts:0,detail:"Not eligible at publication"} as const;
+    const rows=await tx.announcementRecipient.findMany({where:skipped,select:{id:true,user:{select:userSelect}}});
+    const ids=rows.filter(row=>eligible(row.user)).map(row=>row.id);
+    if(!ids.length) return 0;
+    const changed=await tx.announcementRecipient.updateMany({where:{...skipped,id:{in:ids}},
+      data:{status:"QUEUED",detail:null,nextAttemptAt:new Date(),claimedAt:null}});
+    await tx.auditLog.create({data:{actorId,action:"announcement.refresh_recipients",targetType:"PublishedAnnouncement",
+      targetId:id,details:JSON.stringify({queued:changed.count})}});
+    return changed.count;
+  });
+  if(count && bulkBudget(process.env)>0) scheduleBackgroundDrain();
+  return count;
+}
 export async function withdraw(id:string){
   return prisma.$transaction(async tx=>{
     // Serializes with claims. Claimed/in-flight sends may already be accepted;

@@ -1,7 +1,7 @@
 import { afterAll,beforeEach,describe,expect,it,vi } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { reserveOrdinaryEmail } from "@/lib/platform/announcement-email-quota";
-import { createDraft,publish,drainAnnouncementEmails,publishedAnnouncements,withdraw,nextAnnouncementWakeMs } from "@/lib/platform/announcements";
+import { createDraft,publish,drainAnnouncementEmails,publishedAnnouncements,withdraw,nextAnnouncementWakeMs,refreshSkippedRecipients } from "@/lib/platform/announcements";
 // Run only against a disposable local database; cleanup clears the shared quota ledger.
 const enabled=process.env.RUN_DB_TESTS==="1" && process.env.ALLOW_SYNTHETIC_ANNOUNCEMENT_TESTS==="1" && /^(postgresql|postgres):\/\/[^/]*@(?:127\.0\.0\.1|localhost):[0-9]+\//.test(process.env.DATABASE_URL??"");
 const d=enabled?describe:describe.skip;
@@ -10,6 +10,7 @@ import { enqueue } from "@/lib/jobs/queue";
 const actor="announcement-synthetic-test";
 async function cleanup(){
   await prisma.job.deleteMany({where:{type:"synthetic_announcement_priority"}});
+  await prisma.auditLog.deleteMany({where:{actorId:actor,action:"announcement.refresh_recipients"}});
   await prisma.publishedAnnouncement.deleteMany({where:{createdById:actor}});
   await prisma.announcementEmailAttempt.deleteMany();
   await prisma.user.deleteMany({where:{email:{startsWith:"announce-test+"}}});
@@ -50,6 +51,27 @@ d("announcement synthetic database workflow",()=>{
   expect(await prisma.announcementRecipient.findUnique({where:{announcementId_userId:{announcementId:item.id,userId:b.id}}})).toMatchObject({status:"SKIPPED"});
  });
 
+ it("refreshes only original skipped, unattempted recipients with newly recorded eligibility",async()=>{
+  vi.stubEnv("ANNOUNCEMENT_EMAIL_ENABLED","false");
+  const a=await user("refresh-a",{announcementVerifiedEmail:null});
+  const b=await user("refresh-b",{announcementVerifiedEmail:null,notificationPrefs:'{"email":false}'});
+  const c=await user("refresh-c",{announcementVerifiedEmail:null});
+  const item=await createDraft({title:"Synthetic refresh",body:"Test only",kind:"ANNOUNCEMENT"},actor);
+  await publish(item.id);
+  await prisma.user.update({where:{id:a.id},data:{announcementVerifiedEmail:a.email}});
+  await prisma.user.update({where:{id:b.id},data:{announcementVerifiedEmail:b.email}});
+  await prisma.user.update({where:{id:c.id},data:{announcementVerifiedEmail:c.email}});
+  await prisma.announcementRecipient.updateMany({where:{announcementId:item.id,userId:c.id},data:{attempts:1}});
+  const late=await user("refresh-late");
+  const results=await Promise.all([refreshSkippedRecipients(item.id,actor),refreshSkippedRecipients(item.id,actor)]);
+  expect(results.sort()).toEqual([0,1]);
+  expect(await prisma.announcementRecipient.findUnique({where:{announcementId_userId:{announcementId:item.id,userId:a.id}}})).toMatchObject({status:"QUEUED",attempts:0});
+  for(const u of [b,c]) expect(await prisma.announcementRecipient.findUnique({where:{announcementId_userId:{announcementId:item.id,userId:u.id}}})).toMatchObject({status:"SKIPPED"});
+  expect(await prisma.announcementRecipient.count({where:{announcementId:item.id,userId:late.id}})).toBe(0);
+  expect(await drainAnnouncementEmails(vi.fn(async()=>{}))).toBe(0);
+  await withdraw(item.id);
+  expect(await refreshSkippedRecipients(item.id,actor)).toBeNull();
+ });
  it("drains more than one batch, prioritizes ordinary jobs, stops on quota and honours retry timing",async()=>{
   vi.stubEnv("ANNOUNCEMENT_PROVIDER_DAILY_LIMIT","30");
   vi.stubEnv("ANNOUNCEMENT_ORDINARY_DAILY_RESERVE","22");

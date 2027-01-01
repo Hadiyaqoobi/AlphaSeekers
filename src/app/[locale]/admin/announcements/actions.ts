@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { requirePermission, requireSuperAdmin } from "@/lib/security/permissions";
 import { recordAudit } from "@/lib/security/audit";
 import { announcementInput } from "@/lib/platform/announcements-policy";
-import { createDraft, publish, withdraw } from "@/lib/platform/announcements";
+import { createDraft, publish, withdraw, refreshSkippedRecipients } from "@/lib/platform/announcements";
 import { addressVerificationInput, confirmAddress } from "@/lib/platform/admin-address-verification";
 function location(locale:string){return `/${locale==="fa"?"fa":"en"}/admin/announcements`;}
 export async function saveDraft(locale:string, data:FormData){
@@ -44,4 +44,13 @@ export async function verifyRecipientAddress(locale:string,data:FormData){
   if(!parsed.success) redirect(location(locale)+"?error=invalid-verification");
   if(!await confirmAddress(access.userId,parsed.data)) redirect(location(locale)+"?error=invalid-verification");
   redirect(location(locale)+"?verified=1");
+}
+
+export async function refreshRecipients(locale:string,data:FormData){
+  const access=await requirePermission("announcements.publish");
+  const id=String(data.get("id")??"");
+  if(!id || data.get("confirm")!=="yes") redirect(location(locale)+"?error=confirm");
+  const count=await refreshSkippedRecipients(id,access.userId);
+  if(count===null) redirect(location(locale)+"?error=invalid");
+  redirect(location(locale)+"?refreshed="+count);
 }
