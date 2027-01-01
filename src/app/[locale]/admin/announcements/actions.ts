@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { requirePermission } from "@/lib/security/permissions";
 import { recordAudit } from "@/lib/security/audit";
 import { announcementInput } from "@/lib/platform/announcements-policy";
-import { createDraft, publish, withdraw } from "@/lib/platform/announcements";
+import { createDraft, publish, withdraw, queueSupplement } from "@/lib/platform/announcements";
 function location(locale:string){return `/${locale==="fa"?"fa":"en"}/admin/announcements`;}
 export async function saveDraft(locale:string, data:FormData){
   const access=await requirePermission("announcements.publish");
@@ -35,4 +35,16 @@ export async function withdrawPublished(locale:string,data:FormData){
   if(!item?.withdrawnAt) redirect(location(locale)+"?error=invalid");
   await recordAudit({actorId:access.userId,actorEmail:access.email,action:"announcement.withdraw",targetType:"PublishedAnnouncement",targetId:item.id});
   redirect(location(locale));
+}
+
+export async function queueNewlyEligible(locale:string,data:FormData) {
+  const access=await requirePermission("announcements.publish");
+  const id=String(data.get("id")??"");
+  const local=String(data.get("deadline")??"");
+  const zone=String(data.get("timezoneOffset")??"");
+  if(!id || data.get("confirmSupplement")!=="yes" || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(local) || !/^[+-]\d{2}:\d{2}$/.test(zone)) redirect(location(locale)+"?error=confirm");
+  let count:number;
+  try {count=await queueSupplement(id,new Date(local+":00"+zone));} catch {redirect(location(locale)+"?error=invalid");}
+  await recordAudit({actorId:access.userId,actorEmail:access.email,action:"announcement.supplement",targetType:"PublishedAnnouncement",targetId:id});
+  redirect(location(locale)+`?queued=${count}`);
 }
