@@ -15,9 +15,14 @@ export const announcementInput = z.object({
     if (!input.meetingAt || new Date(input.meetingAt).getTime() <= Date.now()) ctx.addIssue({code:"custom",path:["meetingAt"],message:"Future meeting time required"});
   } else if (input.meetingAt) ctx.addIssue({code:"custom",path:["meetingAt"],message:"Meeting time is only applicable to meetings"});
 });
-export type RecipientUser = { email: string; announcementVerifiedEmail: string|null; notificationPrefs: string|null; deactivatedAt: Date|null; approvedAt: Date|null; role: string; mustChangePassword: boolean };
+export type RecipientUser = { email: string; announcementVerifiedEmail: string|null; announcementAdminVerifiedEmail?: string|null; announcementAdminVerifiedAt?: Date|null; announcementAdminVerifiedById?: string|null; announcementAdminVerificationRef?: string|null; notificationPrefs: string|null; deactivatedAt: Date|null; approvedAt: Date|null; role: string; mustChangePassword: boolean };
+export function hasVerifiedAddress(user: RecipientUser): boolean {
+  return Boolean(user.email && (user.announcementVerifiedEmail === user.email ||
+    (user.announcementAdminVerifiedEmail === user.email && user.announcementAdminVerifiedAt &&
+      user.announcementAdminVerifiedById && user.announcementAdminVerificationRef)));
+}
 export function eligible(user: RecipientUser | null): boolean {
-  if (!user || user.deactivatedAt || user.mustChangePassword || (!user.approvedAt && user.role !== "ADMIN") || !user.announcementVerifiedEmail || user.email !== user.announcementVerifiedEmail) return false;
+  if (!user || user.deactivatedAt || user.mustChangePassword || (!user.approvedAt && user.role !== "ADMIN") || !hasVerifiedAddress(user)) return false;
   if (!z.string().email().safeParse(user.email).success) return false;
   // Bulk updates require explicit email permission; legacy defaults remain available for ordinary notifications.
   try { return JSON.parse(user.notificationPrefs ?? "{}")?.email === true; } catch { return false; }

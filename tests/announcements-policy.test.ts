@@ -6,6 +6,11 @@ describe("announcements policy",()=>{
   expect(eligible(user)).toBe(true);
   for(const change of [{announcementVerifiedEmail:null},{announcementVerifiedEmail:"other@example.test"},{notificationPrefs:null},{notificationPrefs:'{"email":false}'},{notificationPrefs:'invalid'},{deactivatedAt:new Date()},{approvedAt:null},{mustChangePassword:true}]) expect(eligible({...user,...change})).toBe(false);
  });
+ it("permits individual admin confirmation only with full provenance, exact address and explicit recipient preference",()=>{
+  const attested={...user,announcementVerifiedEmail:null,announcementAdminVerifiedEmail:user.email,announcementAdminVerifiedAt:new Date(),announcementAdminVerifiedById:"admin-1",announcementAdminVerificationRef:"test-record-1"};
+  expect(eligible(attested)).toBe(true);
+  for(const change of [{email:"changed@example.test"},{notificationPrefs:null},{notificationPrefs:'{"email":false}'},{announcementAdminVerifiedAt:null},{announcementAdminVerifiedById:null},{announcementAdminVerificationRef:null},{deactivatedAt:new Date()}]) expect(eligible({...attested,...change})).toBe(false);
+ });
  it("disables bulk email without explicit quota and reserve",()=>{
   expect(bulkBudget({})).toBe(0);
   const conf={ANNOUNCEMENT_EMAIL_ENABLED:"true",ANNOUNCEMENT_PROVIDER_DAILY_LIMIT:"500",ANNOUNCEMENT_ORDINARY_DAILY_RESERVE:"400"};

@@ -1,17 +1,17 @@
 import { scheduleBackgroundDrain } from "@/lib/jobs/background-drain";
 import { prisma } from "@/lib/prisma";
 import { sendReservedAnnouncementEmail } from "@/lib/integrations/notifications";
-import { announcementInput, eligible, bulkBudget, failureDisposition } from "./announcements-policy";
+import { announcementInput, eligible, hasVerifiedAddress, bulkBudget, failureDisposition } from "./announcements-policy";
 import type { z } from "zod";
 
-const userSelect = {id:true, email:true, announcementVerifiedEmail:true, notificationPrefs:true, deactivatedAt:true, approvedAt:true, role:true, mustChangePassword:true} as const;
+const userSelect = {id:true, email:true, announcementVerifiedEmail:true, announcementAdminVerifiedEmail:true, announcementAdminVerifiedAt:true, announcementAdminVerifiedById:true, announcementAdminVerificationRef:true, notificationPrefs:true, deactivatedAt:true, approvedAt:true, role:true, mustChangePassword:true} as const;
 export async function createDraft(input: z.infer<typeof announcementInput>, actorId: string) {
   return prisma.publishedAnnouncement.create({data:{...input, meetingAt:input.meetingAt ? new Date(input.meetingAt):null, createdById:actorId}});
 }
 export async function previewAudience() {
   const users=await prisma.user.findMany({select:userSelect});
   const count=users.filter(eligible).length;
-  return {eligible:count, skipped:users.length-count, unverified:users.filter(u=>!u.announcementVerifiedEmail || u.email!==u.announcementVerifiedEmail).length, emailEnabled:bulkBudget(process.env)>0};
+  return {eligible:count, skipped:users.length-count, unverified:users.filter(u=>!hasVerifiedAddress(u)).length, emailEnabled:bulkBudget(process.env)>0};
 }
 export async function publish(id:string) {
   const result=await prisma.$transaction(async tx=>{
