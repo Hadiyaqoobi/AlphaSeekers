@@ -133,6 +133,7 @@ model User {
   pushSubscription     String?
   notificationPrefs    String? // JSON: { telegram: bool, webPush: bool, email: bool }
   announcementVerifiedEmail String? // verified Google identity only; never backfill from claimed address
+  announcementSubscribedEmail String? // explicit member opt-in, bound to the verified address
   announcementRecipients AnnouncementRecipient[]
   libraryManagerGrant LibraryManagerGrant?
 
@@ -1067,6 +1068,7 @@ model PublishedAnnouncement {
   createdAt   DateTime @default(now())
   publishedAt DateTime?
   withdrawnAt DateTime?
+  emailDeliveryDeadline DateTime? // immutable cutoff once set for supplemental delivery
   recipients AnnouncementRecipient[]
   @@index([publishedAt])
 }

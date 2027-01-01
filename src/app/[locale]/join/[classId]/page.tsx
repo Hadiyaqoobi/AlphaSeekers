@@ -65,25 +65,32 @@ export default async function JoinClassPage({ params, searchParams }: JoinPagePr
           {klass.name}
         </h1>
 
-        <dl className="mt-4 grid grid-cols-1 gap-x-4 gap-y-2 text-sm sm:grid-cols-2">
+        {/* The Dari locale currently falls back to English for classJoin labels.
+            Let the summary follow its own labels, not the root RTL
+            direction, until the team supplies native Dari translations. */}
+        <dl dir="auto" className="mt-4 grid grid-cols-1 gap-x-4 gap-y-2 text-start text-sm sm:grid-cols-2">
           {klass.teacherName ? (
-            <div className="flex gap-2">
+            <div className="flex gap-2 text-start">
               <dt className="text-ink-faint">{t("teacher")}</dt>
               <dd className="font-semibold text-ink-soft" dir="auto">{klass.teacherName}</dd>
             </div>
           ) : null}
-          <div className="flex gap-2">
+          <div className="flex gap-2 text-start">
             <dt className="text-ink-faint">{t("subject")}</dt>
             <dd className="font-semibold text-ink-soft" dir="auto">{klass.subjectCategory}</dd>
           </div>
-          <div className="flex gap-2">
+          <div className="flex gap-2 text-start">
             <dt className="text-ink-faint">{t("when")}</dt>
             <dd className="font-semibold text-ink-soft" dir="auto">{klass.schedulePreference}</dd>
           </div>
-          <div className="flex gap-2">
+          <div className="flex gap-2 text-start">
             <dt className="text-ink-faint">{t("seatsLeft")}</dt>
             <dd className="font-semibold text-ink-soft">{klass.seatsLeft}</dd>
           </div>
+          {/* The public join link may be opened in /fa even when its summary
+              is in English. Include the English civil dates there as well,
+              preserving the existing Dari calendar display. */}
+          {locale === "fa" ? <ClassPeriodDates startDate={klass.startDate} endDate={klass.endDate} locale="en" asDefinitionList /> : null}
           <ClassPeriodDates startDate={klass.startDate} endDate={klass.endDate} locale={locale} asDefinitionList />
         </dl>
 

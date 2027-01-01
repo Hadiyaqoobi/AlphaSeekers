@@ -1,10 +1,25 @@
 import { describe,it,expect } from "vitest";
-import { announcementInput,eligible,bulkBudget,failureDisposition } from "@/lib/platform/announcements-policy";
-const user={email:"a@example.test",announcementVerifiedEmail:"a@example.test",notificationPrefs:'{"email":true}',deactivatedAt:null,approvedAt:new Date(),role:"STUDENT",mustChangePassword:false};
+import { announcementInput,eligible,bulkBudget,failureDisposition,canQueueSupplement,validDeliveryDeadline,deliveryExpired } from "@/lib/platform/announcements-policy";
+const user={email:"a@example.test",announcementVerifiedEmail:"a@example.test",announcementSubscribedEmail:"a@example.test",notificationPrefs:'{"email":true}',deactivatedAt:null,approvedAt:new Date(),role:"STUDENT",mustChangePassword:false};
 describe("announcements policy",()=>{
  it("requires verified address, explicit preference, active approved user",()=>{
   expect(eligible(user)).toBe(true);
-  for(const change of [{announcementVerifiedEmail:null},{announcementVerifiedEmail:"other@example.test"},{notificationPrefs:null},{notificationPrefs:'{"email":false}'},{notificationPrefs:'invalid'},{deactivatedAt:new Date()},{approvedAt:null},{mustChangePassword:true}]) expect(eligible({...user,...change})).toBe(false);
+  for(const change of [{announcementVerifiedEmail:null},{announcementVerifiedEmail:"other@example.test"},{announcementSubscribedEmail:null},{announcementSubscribedEmail:"other@example.test"},{notificationPrefs:'{"email":false}'},{notificationPrefs:'invalid'},{deactivatedAt:new Date()},{approvedAt:null},{mustChangePassword:true}]) expect(eligible({...user,...change})).toBe(false);
+ });
+ it("requires distinct subscribed address even if ordinary email is on",()=>{
+  expect(eligible({...user,announcementSubscribedEmail:null})).toBe(false);
+  expect(eligible({...user,notificationPrefs:null})).toBe(true);
+  expect(eligible({...user,notificationPrefs:'{"email":false}'})).toBe(false);
+ });
+ it("limits supplementary eligibility to never-attempted initial skips and a future cutoff",()=>{
+  const skipped={status:"SKIPPED",attempts:0,detail:"Not eligible at publication"};
+  expect(canQueueSupplement(skipped)).toBe(true);
+  for(const bad of [{status:"SENT"},{status:"UNCERTAIN"},{attempts:1},{detail:"Announcement withdrawn"}])expect(canQueueSupplement({...skipped,...bad})).toBe(false);
+  const now=new Date(),later=new Date(+now+3600000);
+  expect(validDeliveryDeadline(later,now)).toBe(true);
+  expect(validDeliveryDeadline(now,now)).toBe(false);
+  expect(deliveryExpired(now,null,"ANNOUNCEMENT",now)).toBe(true);
+  expect(deliveryExpired(later,null,"ANNOUNCEMENT",now)).toBe(false);
  });
  it("disables bulk email without explicit quota and reserve",()=>{
   expect(bulkBudget({})).toBe(0);

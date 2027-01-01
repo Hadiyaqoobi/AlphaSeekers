@@ -1,7 +1,7 @@
 import { afterAll,beforeEach,describe,expect,it,vi } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { reserveOrdinaryEmail } from "@/lib/platform/announcement-email-quota";
-import { createDraft,publish,drainAnnouncementEmails,publishedAnnouncements,withdraw,nextAnnouncementWakeMs } from "@/lib/platform/announcements";
+import { createDraft,publish,drainAnnouncementEmails,publishedAnnouncements,withdraw,nextAnnouncementWakeMs,queueSupplement,setAnnouncementSubscription } from "@/lib/platform/announcements";
 // Run only against a disposable local database; cleanup clears the shared quota ledger.
 const enabled=process.env.RUN_DB_TESTS==="1" && process.env.ALLOW_SYNTHETIC_ANNOUNCEMENT_TESTS==="1" && /^(postgresql|postgres):\/\/[^/]*@(?:127\.0\.0\.1|localhost):[0-9]+\//.test(process.env.DATABASE_URL??"");
 const d=enabled?describe:describe.skip;
@@ -16,7 +16,7 @@ async function cleanup(){
 }
 async function user(name:string,override:Record<string,unknown>={}){
  const email=`announce-test+${name}@example.test`;
- return prisma.user.create({data:{name,email,role:"STUDENT",approvedAt:new Date(),announcementVerifiedEmail:email,notificationPrefs:'{"email":true}',...override}});
+ return prisma.user.create({data:{name,email,role:"STUDENT",approvedAt:new Date(),announcementVerifiedEmail:email,announcementSubscribedEmail:email,notificationPrefs:'{"email":true}',...override}});
 }
 d("announcement synthetic database workflow",()=>{
  beforeEach(async()=>{await cleanup();vi.stubEnv("ANNOUNCEMENT_EMAIL_ENABLED","true");vi.stubEnv("ANNOUNCEMENT_PROVIDER_DAILY_LIMIT","10");vi.stubEnv("ANNOUNCEMENT_ORDINARY_DAILY_RESERVE","9");});
@@ -101,6 +101,22 @@ d("announcement synthetic database workflow",()=>{
   expect(send).toHaveBeenCalledTimes(5);
  });
 
+ it("supplements only a never-attempted recipient after genuine subscription, stops at the cutoff and cannot duplicate",async()=>{
+  vi.stubEnv("ANNOUNCEMENT_PROVIDER_DAILY_LIMIT","30");vi.stubEnv("ANNOUNCEMENT_ORDINARY_DAILY_RESERVE","20");
+  const a=await user("later",{announcementSubscribedEmail:null});
+  const b=await user("unverified",{announcementVerifiedEmail:null,announcementSubscribedEmail:null});
+  const item=await createDraft({title:"Supplement",body:"Synthetic",kind:"ANNOUNCEMENT"},actor);
+  await publish(item.id);
+  expect(await setAnnouncementSubscription(b.id,true)).toBe(false);
+  expect(await setAnnouncementSubscription(a.id,true)).toBe(true);
+  const cutoff=new Date(Date.now()+3600000);
+  expect((await Promise.all([queueSupplement(item.id,cutoff),queueSupplement(item.id,cutoff)])).sort()).toEqual([0,1]);
+  expect(await queueSupplement(item.id,cutoff)).toBe(0);
+  const send=vi.fn(async()=>{});await drainAnnouncementEmails(send);expect(send).toHaveBeenCalledTimes(1);
+  expect(await queueSupplement(item.id,cutoff)).toBe(0);
+  expect(await prisma.announcementRecipient.count({where:{announcementId:item.id,userId:a.id}})).toBe(1);
+  expect(await prisma.announcementRecipient.findUnique({where:{announcementId_userId:{announcementId:item.id,userId:b.id}}})).toMatchObject({status:"SKIPPED"});
+ });
  it("disabled dispatch stays inert; deletion anonymizes ledger; old quota attempts expire safely",async()=>{
   const a=await user("deleted"), b=await user("remaining");
   const item=await createDraft({title:"Delete test",body:"Synthetic",kind:"ANNOUNCEMENT"},actor);

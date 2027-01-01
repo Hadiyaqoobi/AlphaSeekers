@@ -1,10 +1,10 @@
 import { scheduleBackgroundDrain } from "@/lib/jobs/background-drain";
 import { prisma } from "@/lib/prisma";
 import { sendReservedAnnouncementEmail } from "@/lib/integrations/notifications";
-import { announcementInput, eligible, bulkBudget, failureDisposition } from "./announcements-policy";
+import { announcementInput, eligible, bulkBudget, failureDisposition, initialSkipReason, validDeliveryDeadline, deliveryExpired } from "./announcements-policy";
 import type { z } from "zod";
 
-const userSelect = {id:true, email:true, announcementVerifiedEmail:true, notificationPrefs:true, deactivatedAt:true, approvedAt:true, role:true, mustChangePassword:true} as const;
+const userSelect = {id:true, email:true, announcementVerifiedEmail:true, announcementSubscribedEmail:true, notificationPrefs:true, deactivatedAt:true, approvedAt:true, role:true, mustChangePassword:true} as const;
 export async function createDraft(input: z.infer<typeof announcementInput>, actorId: string) {
   return prisma.publishedAnnouncement.create({data:{...input, meetingAt:input.meetingAt ? new Date(input.meetingAt):null, createdById:actorId}});
 }
@@ -25,7 +25,7 @@ export async function publish(id:string) {
     if (claimed.count!==1) return tx.publishedAnnouncement.findUnique({where:{id}});
     const users=await tx.user.findMany({select:userSelect});
     if(users.length) await tx.announcementRecipient.createMany({data:users.map(u=>({
-      announcementId:id,userId:u.id,status:eligible(u)?"QUEUED":"SKIPPED",detail:eligible(u)?null:"Not eligible at publication"
+      announcementId:id,userId:u.id,status:eligible(u)?"QUEUED":"SKIPPED",detail:eligible(u)?null:initialSkipReason
     })),skipDuplicates:true});
     return tx.publishedAnnouncement.findUnique({where:{id}});
   });
@@ -79,9 +79,8 @@ export async function drainAnnouncementEmails(send=sendReservedAnnouncementEmail
     if(!row) break;
     processed++;
     const user=row.userId ? await prisma.user.findUnique({where:{id:row.userId},select:userSelect}) : null;
-    const meetingExpired=row.announcement.kind==="MEETING" && (!row.announcement.meetingAt || row.announcement.meetingAt<=new Date());
-    const live=await prisma.publishedAnnouncement.findUnique({where:{id:row.announcementId},select:{withdrawnAt:true}});
-    if(!eligible(user) || !user || meetingExpired || !live || live.withdrawnAt){
+    const live=await prisma.publishedAnnouncement.findUnique({where:{id:row.announcementId},select:{withdrawnAt:true,emailDeliveryDeadline:true,meetingAt:true,kind:true}});
+    if(!eligible(user) || !user || !live || live.withdrawnAt || deliveryExpired(live.emailDeliveryDeadline,live.meetingAt,live.kind)){
       await prisma.announcementRecipient.updateMany({where:{id:row.id,status:"SENDING"},data:{status:"SKIPPED",detail:"No longer eligible, meeting elapsed or announcement withdrawn"}}); continue;
     }
     try{
@@ -117,4 +116,34 @@ export async function nextAnnouncementWakeMs(maxDelayMs=5*60_000): Promise<numbe
   if(bulk>=budget || total>=Number(process.env.ANNOUNCEMENT_PROVIDER_DAILY_LIMIT))return null;
   const wait=Math.max(0,next.nextAttemptAt.getTime()-Date.now());
   return wait<=maxDelayMs ? Math.max(2000,wait+1000) : null;
+}
+
+/** Only member-initiated, exact-address verified subscriptions; never opt anyone in administratively. */
+export async function setAnnouncementSubscription(userId:string, subscribe:boolean): Promise<boolean> {
+  if(!subscribe) {
+    await prisma.user.updateMany({where:{id:userId},data:{announcementSubscribedEmail:null}});
+    return true;
+  }
+  const current=await prisma.user.findUnique({where:{id:userId},select:userSelect});
+  if(!current || !eligible({...current,announcementSubscribedEmail:current.email})) return false;
+  const result=await prisma.user.updateMany({where:{id:userId,email:current.email,announcementVerifiedEmail:current.email,notificationPrefs:current.notificationPrefs,deactivatedAt:null,mustChangePassword:false,OR:[{role:"ADMIN"},{approvedAt:{not:null}}]},data:{announcementSubscribedEmail:current.email}});
+  return result.count===1;
+}
+
+/** Explicit admin refresh, same ledger, never retries attempted or other terminal recipients. */
+export async function queueSupplement(id:string, deadline:Date): Promise<number> {
+  if(!bulkBudget(process.env) || !validDeliveryDeadline(deadline)) throw new Error("Delivery disabled or invalid cutoff");
+  const count=await prisma.$transaction(async tx=>{
+    await tx.$queryRaw`SELECT pg_advisory_xact_lock(59283741)::text`;
+    const item=await tx.publishedAnnouncement.findUnique({where:{id}});
+    if(!item?.publishedAt || item.withdrawnAt || (item.emailDeliveryDeadline && item.emailDeliveryDeadline.getTime()!==deadline.getTime()) || deliveryExpired(deadline,item.meetingAt,item.kind)) throw new Error("Invalid announcement or cutoff");
+    if(!item.emailDeliveryDeadline) await tx.publishedAnnouncement.update({where:{id},data:{emailDeliveryDeadline:deadline}});
+    const candidates=await tx.announcementRecipient.findMany({where:{announcementId:id,userId:{not:null},status:"SKIPPED",attempts:0,detail:initialSkipReason},select:{id:true,user:{select:userSelect}}});
+    const ids=candidates.filter(row=>eligible(row.user)).map(row=>row.id);
+    if(!ids.length) return 0;
+    const result=await tx.announcementRecipient.updateMany({where:{id:{in:ids},announcementId:id,status:"SKIPPED",attempts:0,detail:initialSkipReason},data:{status:"QUEUED",detail:null,nextAttemptAt:new Date()}});
+    return result.count;
+  });
+  if(count) scheduleBackgroundDrain();
+  return count;
 }

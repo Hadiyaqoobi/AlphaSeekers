@@ -21,7 +21,7 @@ export async function ClassPeriodDates({ startDate, endDate, locale, asDefinitio
     // the selected day even if requested from a locale west of UTC.
     const value = <time dateTime={date}>{formatDate(date, locale, "UTC")}</time>;
     return asDefinitionList ? (
-      <div className="flex flex-wrap gap-x-2" key={label}>
+      <div dir={locale === "fa" ? "rtl" : "ltr"} className="flex flex-wrap gap-x-2 text-start" key={label}>
         <dt className="text-ink-faint">{t(label)}</dt>
         <dd className="font-semibold text-ink-soft">{value}</dd>
       </div>
